@@ -1,1 +1,55 @@
-Welcome to the sqlvitals wiki!
+# SqlVitals Wiki
+
+**SqlVitals** is a free Windows desktop app that shows you what is happening inside a **SQL Server** or **Azure SQL** database, live and over time. It reads SQL Server's own diagnostic views directly. You don't install anything on the server, run a service, or set up an agent.
+
+It answers questions like:
+
+- *Is the server healthy right now?* A coloured dot per connection, a live dashboard and a blocking map.
+- *Why is it slow?* Wait statistics, the busiest queries, blocked sessions, memory and TempDB pressure.
+- *What happened while I wasn't looking?* A local history of every monitored server, with charts for the last hour, day or week, and a comparison with the same time last week.
+- *Did a query get slower?* Automatic detection of query regressions, with the before and after execution plans.
+- *What should I fix?* Ready-to-review scripts for missing indexes, unused indexes, fragmentation and stale statistics. SqlVitals never runs them for you.
+
+> This wiki describes SqlVitals **0.33.0** (the current code on `main`). Download the installer from [Releases](https://github.com/aselasampath/sqlvitals/releases). If the latest release is older than 0.33.0, some features described here aren't in it yet. See [Installation](Installation#get-the-latest-version).
+
+---
+
+## Where to start
+
+| I am… | Start here |
+|---|---|
+| **New to SqlVitals** | [Installation](Installation) → [Getting Started](Getting-Started) |
+| **Investigating a problem right now** | [How-To Recipes](How-To-Recipes) |
+| **Looking up a screen** | The feature pages in the sidebar, or the [feature map](#feature-map) below |
+| **A DBA checking what it does to my server** | [Server Impact and Permissions](Server-Impact-and-Permissions) |
+| **A developer or contributor** | [Architecture](Architecture) → [Building and Contributing](Building-and-Contributing) |
+
+New to terms like *wait type*, *page life expectancy* or *Query Store*? See the [Glossary](Glossary).
+
+---
+
+## Feature map
+
+| Area | Screens | What you get | Page |
+|---|---|---|---|
+| **Live health** | 💓 Live Metrics, 🔗 Processes, ⚡ Active Waits | Live charts, a visual blocking map, sessions waiting right now | [Live Monitoring](Live-Monitoring) |
+| **Connection health** | Sidebar health dot | 🟢 / 🟠 / 🔴 per connection, on thresholds you set | [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring) |
+| **Waits** | 📊 Top Waits, 📈 Wait Trend | What SQL Server spends its time waiting on | [Wait Statistics](Wait-Statistics) |
+| **History** | Range picker on trend pages | Last 1h / 24h / 7d / custom, and *Compare to baseline* | [History, Time Ranges and Baselines](History-Time-Ranges-and-Baselines) |
+| **Queries** | 📋 Query Store, 🔥 Resource Queries, ⚠️ Implicit Conv., 🔎 Plan Cache Health | The most expensive queries and plan problems | [Query Performance](Query-Performance) |
+| **Regressions** | 🐢 Query Regressions | Queries that got slower, with before/after plans | [Query Regressions](Query-Regressions) |
+| **Stored procedures** | 🛰️ SP Trace | Live stream of stored-procedure calls | [SP Trace](SP-Trace) |
+| **Maintenance** | 🔍 Index Health, 📉 Stale Stats | CREATE / DROP / REBUILD / UPDATE STATISTICS scripts | [Index and Statistics Maintenance](Index-and-Statistics-Maintenance) |
+| **Resources** | 🗄️ TempDB, 🧠 Memory Grants, 🗄️ DB Storage, 🔌 App Connections, 📈 Perfmon | Memory, TempDB, storage, configuration, counters | [Server Resources](Server-Resources) |
+| **Sharing** | Right-click on any grid, 📤 Export / AI | Copy, CSV, and a text report to paste into an AI assistant | [Working with Grids](Working-with-Grids), [Export for AI](Export-for-AI) |
+| **Setup** | ⚙️ Settings | Connections, thresholds, history, theme, logs | [Connections](Connections), [Settings](Settings) |
+
+---
+
+## Key facts at a glance
+
+- **Read-only.** SqlVitals only reads diagnostic data. The one exception is *SP Trace*, which creates a temporary Extended Events session and removes it when you stop. Scripts it generates are shown for you to review; it never runs them.
+- **Light on the server.** In the background it runs one small query per connection every 10 seconds, plus a larger snapshot every 5 minutes. Heavy screens run only when you open them. See [Server Impact and Permissions](Server-Impact-and-Permissions).
+- **Minimum permission:** `VIEW SERVER STATE` (on-premises, Managed Instance) or `VIEW DATABASE STATE` (Azure SQL Database).
+- **Your data stays on your PC.** Saved connections are encrypted with Windows DPAPI. History is a local SQLite file. See [Security and Privacy](Security-and-Privacy).
+- **Free and open source** under the [MIT License](https://github.com/aselasampath/sqlvitals/blob/main/LICENSE).

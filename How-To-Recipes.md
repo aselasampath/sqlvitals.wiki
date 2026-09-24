@@ -1,0 +1,107 @@
+# How-To Recipes
+
+Step-by-step guides for common situations. You don't need to know which screen to open. Start from the problem.
+
+- [The server is slow right now](#the-server-is-slow-right-now)
+- [Users say the application is hanging](#users-say-the-application-is-hanging)
+- [Something happened overnight](#something-happened-overnight)
+- [A query got slower after a release](#a-query-got-slower-after-a-release)
+- [Is today normal?](#is-today-normal)
+- [CPU is high](#cpu-is-high)
+- [Plan routine index and statistics maintenance](#plan-routine-index-and-statistics-maintenance)
+- [TempDB or the log is filling up](#tempdb-or-the-log-is-filling-up)
+- [Find out what an application is calling](#find-out-what-an-application-is-calling)
+- [Get a second opinion from an AI assistant](#get-a-second-opinion-from-an-ai-assistant)
+- [Keep an eye on several servers](#keep-an-eye-on-several-servers)
+
+---
+
+## The server is slow right now
+
+1. **💓 Live Metrics**: which colour dominates the **Waits** chart? Is **CPU** high?
+2. Follow the dominant wait:
+
+   | Dominant wait | Go to |
+   |---|---|
+   | **Locks** | [Users say the application is hanging](#users-say-the-application-is-hanging) |
+   | **CPU** | [CPU is high](#cpu-is-high) |
+   | **I/O** | 🔥 Resource Queries → **By Logical Reads**, then 🔍 Index Health → Missing Indexes |
+   | **Memory** | 🧠 Memory Grants → look for **Pending** grants |
+   | **Network** | The application is slow to read results. Look at what it's fetching (🛰️ SP Trace). |
+
+3. **⚡ Active Waits** lists exactly which sessions are waiting, and on what.
+
+## Users say the application is hanging
+
+This is usually **blocking**.
+
+1. Check the **health dot**. Hover it to see the *Blocking* value.
+2. Open **🔗 Processes**. Find the **Head Blocker** at the top of a chain.
+3. Click it. In **Session Details**, check `status`, `open_tran`, `program_name`, `host_name` and the query text.
+4. **Sleeping with `open_tran` ≥ 1** = an application opened a transaction and didn't commit. Give the query text and program name to the application team.
+5. If it must be stopped now, a DBA can run `KILL <spid>` in SSMS. The transaction will roll back, which can take a while.
+
+## Something happened overnight
+
+1. Make sure the connection has **Monitor in background** on. History only exists for monitored connections.
+2. **💓 Live Metrics → Custom…**: set From/To around the incident, and press **Show**. Look for the CPU or wait spike.
+3. **📈 Wait Trend → same range → Top Waits**: which wait types rose.
+4. **📈 Perfmon → same range**: tick counters such as batch requests, lock waits or page life expectancy.
+5. **🐢 Query Regressions**: *Recent: last 24 hours*, to see if a query got slower.
+
+## A query got slower after a release
+
+1. **🐢 Query Regressions**. Set **Recent** to cover the time since the release, e.g. *last 4 hours*.
+2. **Compared with: The 7 days before**.
+3. Sort by **Extra time ms**. That's the real impact.
+4. **Plan change = New plan**? Click **Now** and **Before**, save both as `.sqlplan`, and compare them in SSMS.
+5. Quick fix: force the old plan in SSMS's Query Store reports. Proper fix: find why the plan changed. Check 📉 **Stale Stats**, parameter sniffing, or new or dropped indexes.
+
+## Is today normal?
+
+1. Open **💓 Live Metrics**, **📈 Wait Trend** or **📈 Perfmon**.
+2. Tick **Compare to baseline**. Dashed lines show **the same time last week**.
+3. Current line well above the dashed line = unusual. Both similar = that's just your normal load.
+
+## CPU is high
+
+1. **🔥 Resource Queries → By CPU**. Sort by *Total CPU µs* (total cost) or *Avg CPU µs* (per run).
+2. **View Plan** on the top queries. Look for scans on big tables and big sorts.
+3. **⚠️ Implicit Conv.**: data-type mismatches cause scans that burn CPU.
+4. **🔎 Plan Cache Health → Multi-Plan Queries**: many compilations cost CPU too.
+5. **🗄️ DB Storage → Max DOP / Cost Threshold**: a cost threshold of 5 (the default) often causes too much parallelism (`CXPACKET` waits).
+
+## Plan routine index and statistics maintenance
+
+1. **🔍 Index Health → Fragmentation**. Keep *Min Page Count* at 1000, then **Generate Maintenance Script**.
+2. **📉 Stale Stats**. Sampling *Default*, then **Generate UPDATE STATISTICS Script**.
+3. **🔍 Index Health → Unused Indexes**. Check how long the server has been up **first**. Review candidates with the application team before you **Generate DROP Script**.
+4. **🔍 Index Health → Missing Indexes**. Filter by table, and review overlapping suggestions before you **Generate CREATE Script**.
+5. **Save as .sql**, test on a non-production copy, and run in a maintenance window. SqlVitals never runs scripts for you.
+
+## TempDB or the log is filling up
+
+- **TempDB:** **🗄️ TempDB → Top Sessions by TempDB Allocation**. *Internal KB* = sorts and hashes from big queries; *User Obj KB* = temp tables. Find the session and its query.
+- **Log:** hover the **health dot**. The *Log space used* tooltip names the database. Then check **🗄️ DB Storage → Database Files** for its recovery model and log size. A full log in *FULL* recovery usually means log backups aren't running.
+
+## Find out what an application is calling
+
+1. **🛰️ SP Trace**. Set **Min duration** (e.g. 0 on a quiet test server, 100+ on production).
+2. **● Start Trace**, then use the application.
+3. Filter by **Application** or **Host**. Untick **Hide sp_executesql** if the application uses an ORM.
+4. **By Procedure** summarises what was called and what it cost.
+5. **■ Stop Trace** when done.
+
+## Get a second opinion from an AI assistant
+
+1. **📤 Export / AI** → **Select All** (or pick the groups related to your problem).
+2. **📤 Export Now**, and open the file.
+3. **Review it for sensitive data** (query text may contain real values).
+4. Paste it into your assistant with a clear question and the symptoms you've seen.
+
+## Keep an eye on several servers
+
+1. Add each server in **⚙️ Settings** with **Monitor in background** ticked.
+2. Glance at the **health dots** in the sidebar selector. 🟠 or 🔴? Hover for why.
+3. Servers that always run hot: tick **Use its own health thresholds** so they don't cry wolf.
+4. Use **Settings → Monitoring History** to keep 14+ days, so you can compare against last week.

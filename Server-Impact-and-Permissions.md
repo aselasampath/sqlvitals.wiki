@@ -1,0 +1,92 @@
+# Server Impact and Permissions
+
+*For DBAs and anyone approving SqlVitals for use against production.* It covers what SqlVitals runs on your server, how often, with which permissions, and what it never does.
+
+## Summary
+
+- **Read-only.** SqlVitals reads DMVs and catalog views. It creates no objects, jobs, tables or agents on the server.
+- **One exception:** [SP Trace](SP-Trace) creates a temporary Extended Events session **only when a user presses Start**, and drops it on Stop, on leaving the page, and on app close.
+- **Never runs generated scripts.** Index and statistics scripts are shown for review only.
+- **Never blocks.** Every query runs under `READ UNCOMMITTED` with a command timeout (30 s by default).
+- **No agent, no service, no inbound ports.** It's a desktop app making ordinary client connections.
+
+## What runs, and when
+
+| Workload | Trigger | Frequency | Scope |
+|---|---|---|---|
+| **Live Metrics query** | Every connection with *Monitor in background* | Every **10 s** by default (user-adjustable) | Performance counters, `sys.dm_os_ring_buffers`, `sys.dm_exec_requests` |
+| **History detail snapshot** | Same connections | Every **5 min** by default (1 / 5 / 15 / 30) | `sys.dm_os_wait_stats`, `sys.dm_io_virtual_file_stats`, `sys.dm_exec_query_stats` (top 20 by CPU), memory and performance counters |
+| **Screens** (Index Health, Query Store, Plan Cache, …) | A user opens the screen or presses Refresh | On demand | **Active connection only** |
+| **Query Regressions** | On demand | On demand | Query Store runtime stats, up to ~8 days; timeout raised to 2 min |
+| **SP Trace** | A user presses Start | Poll interval chosen by the user | Extended Events session, or `sys.dm_exec_procedure_stats` |
+
+Heavy screens **never run in the background**, and never against connections other than the active one.
+
+### Heaviest queries
+
+The most expensive reads, worth knowing on very large servers:
+
+| Screen | Why it can be heavy | Mitigation |
+|---|---|---|
+| Index Health → Fragmentation | `sys.dm_db_index_physical_stats` scans index pages | Uses the *Min Page Count* filter; runs only on demand |
+| Implicit Conversions, Plan Cache Health | Searches cached plan XML | Runs only on demand |
+| Query Regressions (Query Store source) | Reads a week of runtime stats | Runs only on demand; per database |
+
+### Protective behaviour
+
+- **`READ UNCOMMITTED`** is prepended to every query (`QuerySettings:UseNoLock`), so monitoring never waits on locks it's reporting on.
+- **Command timeout** (default 30 s, configurable) cancels any runaway query.
+- **Backoff:** unreachable servers are retried with exponential backoff, up to every 5 minutes.
+- **One connection per query:** connections are opened per call and returned to the ADO.NET pool; no long-lived sessions are held.
+- **SP Trace limits:** filtered to the connected database and to calls ≥ *Min duration* **on the server side**; ring buffer capped at 4 MB / 1,000 events; dropped-event warnings are surfaced.
+- **MFA and password prompts** are never triggered by background monitoring.
+
+## Permissions
+
+| Feature | SQL Server / Managed Instance | Azure SQL Database |
+|---|---|---|
+| Every screen except SP Trace per-call mode | `VIEW SERVER STATE` | `VIEW DATABASE STATE` |
+| SP Trace, DMV fallback mode | `VIEW SERVER STATE` | `VIEW DATABASE STATE` |
+| SP Trace, Extended Events mode | `VIEW SERVER STATE` **+** `ALTER ANY EVENT SESSION` | `VIEW DATABASE STATE` **+** `ALTER ANY DATABASE EVENT SESSION` |
+
+```sql
+-- Minimum: every screen (SP Trace in fallback mode)
+GRANT VIEW SERVER STATE TO [sqlvitals_login];      -- SQL Server / MI
+GRANT VIEW DATABASE STATE TO [sqlvitals_user];     -- Azure SQL Database, in the user DB
+
+-- Optional: per-call SP Trace
+GRANT ALTER ANY EVENT SESSION TO [sqlvitals_login];            -- SQL Server / MI, in master
+GRANT ALTER ANY DATABASE EVENT SESSION TO [sqlvitals_user];    -- Azure SQL Database
+```
+
+> ⚠️ `ALTER ANY EVENT SESSION` lets the login create, alter, start, stop and drop **any** event session on the server, not only SqlVitals'. Withhold it if that's too broad. SP Trace then falls back to per-procedure aggregates automatically.
+
+Some screens read database-scoped views (Index Health, Stale Stats, Query Store, DB Storage → Top Tables) for the **connection's database**. The login needs to be able to connect to that database.
+
+**Check what a login has:**
+
+```sql
+-- SQL Server / MI
+SELECT HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE')       AS CanReadDmvs,
+       HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY EVENT SESSION') AS CanTrace;
+
+-- Azure SQL Database
+SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DATABASE STATE')              AS CanReadDmvs,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'ALTER ANY DATABASE EVENT SESSION') AS CanTrace;
+```
+
+## Compatibility
+
+| | SQL Server (on-premises / VM) | Azure SQL Managed Instance | Azure SQL Database |
+|---|---|---|---|
+| All monitoring screens | ✅ | ✅ | ✅ (server-level parts skipped) |
+| DB Storage: TempDB files, `sp_configure` | ✅ | ✅ | ➖ not available, skipped |
+| Query Store / Query Regressions (Query Store source) | 2016+ | ✅ | ✅ |
+| SP Trace | Server-scoped XE session | Server-scoped | Database-scoped (`ON DATABASE`) |
+| Index `ONLINE = ON` in scripts | Enterprise / Developer | ✅ | ✅ |
+
+The edition is detected at runtime with `SERVERPROPERTY('EngineEdition')` (5 = Azure SQL Database, 8 = Managed Instance), and queries switch automatically.
+
+## Identifying SqlVitals on your server
+
+SqlVitals sessions use the login you configured. The SP Trace event session is named `SqlVitals_SpTrace` (configurable with `TraceSettings:SessionName`).

@@ -1,0 +1,52 @@
+# Glossary
+
+Plain-language definitions of the terms used in SqlVitals and this wiki.
+
+| Term | Meaning |
+|---|---|
+| **Azure SQL Database** | Microsoft's managed, single-database SQL service. Some server-level views aren't available on it, and SqlVitals adapts automatically. |
+| **Azure SQL Managed Instance (MI)** | A managed, near-complete SQL Server in Azure. Behaves like on-premises for SqlVitals. |
+| **Baseline** | A reference period to compare against. On trend pages: the same time last week. On Query Regressions: *the 7 days before* or *the same time last week*. |
+| **Blocking** | One session waiting for a lock held by another. A **head blocker** is the session at the top of a chain. |
+| **Buffer cache hit ratio** | % of page reads served from memory instead of disk. Should be close to 100 %. |
+| **Cardinality estimate** | The optimizer's guess of how many rows an operation returns. Bad guesses lead to bad plans. |
+| **Clustered index / heap** | A clustered index stores the table in key order. A heap is a table without one. |
+| **Collector** | SqlVitals' background task that reads Live Metrics for one connection at an interval. |
+| **Connection** | A saved server and database in SqlVitals. |
+| **CONVERT_IMPLICIT** | SQL Server converting one data type to another in a comparison. It can prevent index seeks. |
+| **Cost threshold for parallelism** | The estimated query cost above which SQL Server considers a parallel plan. The default of 5 is widely considered too low. |
+| **CXPACKET / CXCONSUMER** | Waits from parallel queries coordinating their threads |
+| **Detail snapshot** | SqlVitals' periodic (5-minute default) save of waits per type, file I/O, top queries, memory and counters |
+| **DMV** | *Dynamic Management View*: SQL Server's built-in diagnostic views (`sys.dm_*`), which SqlVitals reads |
+| **DPAPI** | Windows' data-protection API. SqlVitals uses it to encrypt saved connections so only your Windows account can read them. |
+| **Execution plan** | The steps SQL Server chose to run a query: which indexes, joins and order. Saved as `.sqlplan` and viewed in SSMS. |
+| **Extended Events (XE)** | SQL Server's lightweight tracing system, used by SP Trace |
+| **Fragmentation** | How out of order an index's pages are. High fragmentation on large indexes can slow scans. |
+| **FULLSCAN** | Updating statistics by reading every row: most accurate, most expensive |
+| **Health dot** | The coloured indicator per connection in the sidebar |
+| **Implicit conversion** | See *CONVERT_IMPLICIT* |
+| **Key / RID lookup** | After an index seek, fetching the rest of the row from the clustered index (key) or heap (RID). Expensive when repeated many times. |
+| **Latch** | A short internal lock on a memory structure. `PAGELATCH` = in-memory page; `PAGEIOLATCH` = page being read from disk. |
+| **Logical reads** | Pages read from memory. The best measure of how much data a query touches. |
+| **MAXDOP** | *Max degree of parallelism*: how many CPUs one query may use |
+| **Memory clerk** | A consumer of SQL Server memory, e.g. the buffer pool or plan cache |
+| **Memory grant** | Workspace memory a query reserves for sorts and hashes before running. **Pending** = waiting for one. |
+| **Missing index** | An index the optimizer noted would have helped a query |
+| **NOLOCK / READ UNCOMMITTED** | Reading without waiting for locks. SqlVitals reads diagnostic views this way so it never gets blocked itself. |
+| **Page life expectancy (PLE)** | Seconds a data page is expected to stay in memory. Low or quickly falling = memory pressure. |
+| **Parameter sniffing** | A plan compiled for one parameter value, reused for very different values |
+| **Physical reads** | Pages read from disk because they weren't in memory |
+| **Plan cache** | Where SQL Server keeps compiled plans for reuse. Cleared on restart and under memory pressure. |
+| **Plan guide** | A hint attached to a query from outside, used to force a plan |
+| **Plan regression** | A query getting a worse execution plan than before, and running slower |
+| **Query hash** | A fingerprint that groups queries differing only in literal values |
+| **Query Store** | A per-database feature (SQL Server 2016+, Azure SQL) that keeps query history and plans across restarts |
+| **REORGANIZE / REBUILD** | Index maintenance. Reorganize is light and always online. Rebuild recreates the index and is thorough but heavier. |
+| **Resource wait** | The part of a wait spent waiting for the resource itself (disk, lock, memory) |
+| **Signal wait** | The part of a wait spent waiting for a CPU after the resource became available. A high share means CPU pressure. |
+| **SPID / session ID** | The number identifying a connection on the server |
+| **SSMS** | SQL Server Management Studio, Microsoft's free management tool |
+| **Statistics** | Data-distribution summaries the optimizer uses to estimate row counts. **Stale** = many changes since the last update. |
+| **TempDB** | SQL Server's shared scratch database for temp tables, sorts, hashes and versioning |
+| **VIEW SERVER STATE** | The permission needed to read server-level DMVs. On Azure SQL Database the equivalent is `VIEW DATABASE STATE`. |
+| **Wait / wait type** | A reason a task couldn't continue, and how long it waited. See [Wait Statistics](Wait-Statistics). |

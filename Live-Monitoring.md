@@ -1,0 +1,91 @@
+# Live Monitoring
+
+Three screens show what the server is doing **right now**:
+
+| Screen | Answers |
+|---|---|
+| [💓 Live Metrics](#live-metrics) | How busy is the server, and on what? |
+| [🔗 Processes](#processes-blocking-map) | Who is blocking whom? |
+| [⚡ Active Waits](#active-waits) | Which sessions are waiting right now, and on what? |
+
+---
+
+## Live Metrics
+
+> **Where:** sidebar → 💓 Live Metrics (the start page) · **Use it when:** you want a live picture of the server's load · **Needs:** `VIEW SERVER STATE`
+
+A dashboard of live charts, updated every 10 seconds by default.
+
+### How to use it
+
+1. Open **💓 Live Metrics**. If the connection is monitored in the background, the charts already show the last ~10 minutes.
+2. **Auto-refresh**: pick an interval and press **Start** (or **Stop**). This controls the connection's collector, including in the background.
+3. **Charts**: tick or untick the charts you want to see.
+4. **Range picker**: switch from **Live** to **1h**, **24h**, **7d** or **Custom…** to look back in time. **Compare to baseline** adds last week's line. See [History, Time Ranges and Baselines](History-Time-Ranges-and-Baselines).
+
+### The charts
+
+| Chart | Shows | What to look for |
+|---|---|---|
+| **Waits – Stack Area** | Wait time per second, stacked by category: CPU, I/O, Locks, Memory, Network, Other | Which colour dominates. A tall *Locks* band means blocking; tall *I/O* means slow storage or big scans. See [Wait Statistics](Wait-Statistics#wait-categories). |
+| **CPU Usage** | SQL Server's CPU % | Sustained high CPU. Check [Resource Queries](Query-Performance#resource-queries) for the cause. |
+| **SQL Throughput** | Batch requests, compilations and transactions per second | Sudden drops (a stall) or spikes. Compilations close to batch requests suggests queries aren't being reused. |
+| **Physical R/W** | Physical reads and writes per second | Read spikes mean data isn't in memory. |
+| **Memory** | Page life expectancy, memory grants pending, buffer cache hit ratio | PLE falling steeply; memory grants pending above 0. |
+| **Process Map** | A small version of the blocking map | Red and orange nodes. Open [Processes](#processes-blocking-map) for the full view. |
+
+---
+
+## Processes (blocking map)
+
+> **Where:** sidebar → 🔗 Processes · **Use it when:** users say "it's hanging" or the health dot shows blocking
+
+A full-page **map of sessions** that shows blocking chains visually.
+
+### How to use it
+
+1. Open **🔗 Processes**. Use **Auto-refresh** and **Start** to keep it updating.
+2. Read the node colours. **Show Legend** displays the key:
+
+   | Colour key | Meaning |
+   |---|---|
+   | **Head Blocker** | At the top of a chain. It holds locks others are waiting for. **Start here.** |
+   | **Blocked** | Waiting for another session to release a lock |
+   | **Active / Running** | Running normally |
+   | **Sleeping** | Connected but idle |
+
+3. **Click a node** to open **Session Details**: status, the session blocking it, wait type, wait time and wait resource, database, CPU, I/O, memory, login time, last batch, **open transactions** (`open_tran`), program, host, login and command. Below that is the **input buffer / query text**. **Copy SQL** copies the statement.
+4. **Search SPID** jumps to a session. Zoom with **Ctrl + mouse wheel**; **Reset** returns to 100 %.
+
+### Reading it
+
+A head blocker is often a session that is **sleeping with an open transaction**: *status* is `sleeping` and *open_tran* is 1 or more. An application started a transaction and never committed it. Its query text tells you which part of the application to look at. Killing it (`KILL <spid>` in SSMS) is a decision for the DBA. SqlVitals never kills sessions.
+
+---
+
+## Active Waits
+
+> **Where:** sidebar → ⚡ Active Waits · **Use it when:** you want a list, rather than a map, of sessions that are waiting
+
+A grid of every user request currently waiting, one row per session.
+
+| Column | Meaning |
+|---|---|
+| **Session** / **Blocking** | The session ID, and the session blocking it (0 = not blocked) |
+| **Wait Type** / **Category** | What it's waiting on, and its [category](Wait-Statistics#wait-categories) |
+| **Wait (sec)** | How long it has been waiting |
+| **Severity** | **Low** ≤ 1 s · **Medium** > 1 s · **High** > 10 s · **Critical** > 60 s |
+| **Status**, **Command**, **Login**, **Database** | What the session is doing and who it is |
+| **CPU (ms)**, **Logical Reads** | Work done so far |
+
+Press **↻ Refresh** for a new snapshot.
+
+---
+
+### Under the hood
+
+- **Live Metrics** reads `sys.dm_os_performance_counters` and `sys.dm_os_ring_buffers` in one lightweight query per interval. Rates such as batch requests/sec are computed from the difference between two samples, so the first sample after a start has nothing to compare with.
+- The collector belongs to the connection (`MonitoringSession`), not to the page. Leaving the page doesn't stop it. The page keeps the last 60 samples in memory, and every sample is also written to the [history database](Monitoring-History-Database) (table `metric_samples`).
+- **Active Waits** reads `sys.dm_exec_requests` joined to `sys.dm_exec_sessions` and `sys.dm_exec_sql_text`, user sessions only, excluding SqlVitals' own session. Query text is cut to 500 characters.
+- **Processes** uses `GetProcessesAsync` and draws with `Controls/ProcessMapControl`.
+- All queries run under `READ UNCOMMITTED` so monitoring never waits on the locks it's reporting. See [Server Impact](Server-Impact-and-Permissions).

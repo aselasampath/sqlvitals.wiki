@@ -1,0 +1,167 @@
+# Architecture
+
+*For developers and contributors.* How SqlVitals is put together, and how data flows from SQL Server to the screen.
+
+## The big picture
+
+SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **directly**, in-process. There's no web server, background service or HTTP hop.
+
+```text
+┌───────────────────────────── SqlVitals.Desktop (WPF, net8.0-windows) ─────────────────────────────┐
+│                                                                                                    │
+│  MainWindow ── sidebar nav ── Frame → Pages (IRefreshable)        Controls / Windows / Helpers    │
+│      │                              │                                                              │
+│      │ RepositoryFactory            │ RefreshAsync()                                               │
+│      ▼                              ▼                                                              │
+│  MonitoringManager ──► MonitoringSession (one per connection) ──► health dot                       │
+│                                │                                                                   │
+│  ExportService                 │ samples                                                           │
+└────────────────────────────────┼───────────────────────────────────────────────────────────────────┘
+                                 │ project reference (no HTTP)
+┌────────────────────────────────▼──────────────── SqlVitals.Engine (net8.0 library) ───────────────┐
+│  Repositories/  WaitStatsRepository, SpTrace-, TempDb-, PlanCacheHealth-, History-,                │
+│                 QueryRegressionRepository  ── all derive from BaseRepository (Q / QFirst / Exec)   │
+│  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds                                     │
+│  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
+│  Regressions/   RegressionWindows, QueryRegressionDetector                                          │
+│  Scripting/     CREATE / DROP / ALTER INDEX / UPDATE STATISTICS generators                          │
+│  Filtering/  Export/  Models/  Errors/      Controllers/ + ApiHost (optional REST, unused)           │
+└───────────────┬──────────────────────────────────────────────────────┬─────────────────────────────┘
+                │ Dapper + Microsoft.Data.SqlClient                    │ Microsoft.Data.Sqlite
+                ▼                                                      ▼
+      SQL Server / Azure SQL                          %LocalAppData%\SqlVitals\history.db
+```
+
+**Key decision:** Desktop references Engine as a **project reference**. There's zero network latency and nothing extra to deploy. Engine also contains `Program.cs` / `ApiHost.cs` and `Controllers/` to run as a standalone REST API in future, but the desktop app doesn't use them. `TODO/wait-stats-ui/` is a parked React web UI and isn't part of the solution.
+
+## Projects
+
+| Project | Framework | Role |
+|---|---|---|
+| `SqlVitals.Desktop` | `net8.0-windows` (WPF) | The app users run. Its `<Version>` is the release number. |
+| `SqlVitals.Engine` | `net8.0` (`Microsoft.NET.Sdk.Web`) | Models, repositories, history, regressions, scripting, filtering, export; optional REST host |
+| `SqlVitals.Engine.Tests` | `net8.0` | xUnit tests for Engine |
+| `SqlVitals.Installer` | `net472` (WPF) | The Setup wizard. .NET Framework so it runs on a clean Windows. |
+| `SqlVitals.Installer.Tests` | `net472` | xUnit tests for `Installer/Core` |
+
+## Main flows
+
+### 1. Showing a screen
+
+1. A sidebar button's `Tag` (e.g. `"IndexHealth"`) goes to `MainWindow.NavigateTo(tag)`.
+2. `NavigateTo` creates the page **fresh**, passing it the repository for the active connection, and navigates the `Frame`.
+3. It calls the page's `IRefreshable.RefreshAsync()`. The sidebar **↻ Refresh** calls it again.
+4. The page calls repository methods; results are records from `Engine/Models`, bound to `DataGrid`s and LiveCharts.
+5. Exceptions are caught in `NavigateTo`. Auto-refresh failures go to the status bar and the [log](Settings#diagnostics), not to a dialog on every tick.
+
+```csharp
+public interface IRefreshable
+{
+    Task RefreshAsync();
+}
+```
+
+### 2. Switching connections
+
+`ConnectionSettingsService` loads saved connections (DPAPI) → `RepositoryFactory.Create(connection, commandTimeout)` layers the connection string and timeout over `appsettings.json` → `MainWindow` swaps `Repo` and reopens the current page. In-flight loads for the previous connection are discarded, so stale data never appears under the new name. A **fingerprint** of connection plus timeout decides whether a repository must be rebuilt.
+
+### 3. Background monitoring and the health dot
+
+```text
+MonitoringManager ─ one MonitoringSession per connection with "Monitor in background"
+   └─ every interval: repo → LiveMetricSample.From(previous, current)  (counters + ring buffer + requests)
+         ├─► HealthRules.Evaluate(sample, thresholds) → (level, reasons) → 🟢 🟠 🔴 dot + tooltip
+         ├─► last 60 samples in memory (for the Live Metrics charts)
+         ├─► HistoryRecorder.RecordSample(sample)
+         └─► HistoryRecorder.CollectDetailIfDueAsync()
+               └─ every N minutes: HistoryRepository detail snapshot → HistoryDetailTracker (deltas)
+                     └─► HistoryWriter (bounded queue, one thread) → HistoryStore (SQLite)
+```
+
+`HealthRules.Evaluate` returns the worst level any indicator reached and one reason per indicator past its threshold. Page life expectancy and TempDB are skipped when the counter reads 0 (not reported, e.g. Azure SQL Database). Blocking is checked only when a session is blocked. Unreachable servers back off exponentially: `HealthRules.NextDelay` doubles the delay per consecutive failure, capped at 5 minutes. MFA connections, and SQL logins without a saved password, start only after the user has switched to them once.
+
+### 4. Reading history
+
+`ConnectionHistory` (Desktop) → `HistoryReader` (Engine) opens its own short-lived read-only SQLite connection on a background thread, buckets the range to ≤ 600 points (`HistoryRange`), marks gaps (`HistoryGaps`), and for baselines shifts the window by 7 days of wall-clock time (`HistoryBaseline`, `BaselineTracker`). See [Monitoring History Database](Monitoring-History-Database).
+
+### 5. Query regressions
+
+`QueryRegressionsPage` → `RegressionWindows` (recent + baseline periods) → `QueryRegressionRepository` (Query Store) **or** `HistoryReader` (`query_deltas`) → per-plan stats → `QueryRegressionDetector` with `RegressionCriteria` → rows ordered by extra time. See [Query Regressions](Query-Regressions#under-the-hood).
+
+## Data access conventions
+
+### BaseRepository wrappers
+
+Every repository derives from `BaseRepository`:
+
+```csharp
+protected IDbConnection CreateConnection();                                   // new SqlConnection per call
+protected Task<IEnumerable<dynamic>> Q(IDbConnection c, string sql, object? p = null, ...);
+protected Task<dynamic?>             QFirst(IDbConnection c, string sql, object? p = null, ...);
+protected Task<int>                  Exec(IDbConnection c, string sql, object? p = null, ...); // DDL, no isolation prefix
+```
+
+- `Q` / `QFirst` prepend `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;` when `QuerySettings:UseNoLock` is true (default).
+- All three apply the command timeout and wrap failures in `WaitStatsException`, which names the repository and method.
+- **Always** use `Q` / `QFirst`, never `conn.QueryAsync` directly.
+
+### DBNull-safe mapping
+
+Dapper `dynamic` rows return `DBNull.Value` for SQL `NULL`, and `?? 0m` does **not** catch it:
+
+```csharp
+Convert.ToDecimal(r.FileSizeMB)          // ✅ 0m on DBNull
+Convert.ToInt64(r.CurrentValue)          // ✅
+r.PhysicalPath is DBNull ? "" : (string)r.PhysicalPath   // ✅ nullable strings
+
+(decimal)r.FileSizeMB                    // ❌ InvalidCastException on DBNull
+r.FileSizeMB ?? 0m                       // ❌
+```
+
+### Where the SQL lives
+
+There are **no `.sql` files**. Each query is a C# raw string literal (`"""…"""`) in the repository that runs it, mostly `Engine/Repositories/WaitStatsRepository.cs`. Copy one into SSMS to try it by hand. Moving SQL to `.sql` resources is tracked in issue #47.
+
+| Feature | Key DMVs |
+|---|---|
+| Waits | `sys.dm_os_wait_stats`; live: `sys.dm_exec_requests`, `sys.dm_exec_sessions` |
+| TempDB | `sys.dm_db_session_space_usage`, `sys.master_files` |
+| Memory | `sys.dm_exec_query_memory_grants`, `sys.dm_os_memory_clerks`, `sys.dm_os_sys_memory`, `sys.dm_os_process_memory` |
+| Query Store / regressions | `sys.query_store_*` |
+| Indexes | `sys.dm_db_missing_index_*`, `sys.dm_db_index_usage_stats`, `sys.dm_db_index_physical_stats` |
+| Plans | `sys.dm_exec_query_stats`, `sys.dm_exec_cached_plans`, `sys.dm_exec_query_plan`, `sys.dm_exec_query_profiles`, `sys.plan_guides` |
+| Statistics | `sys.stats`, `sys.dm_db_stats_properties` |
+| Storage / config | `sys.database_files`, `sys.master_files`, `sys.configurations`, `sys.database_scoped_configurations` |
+| Live metrics / Perfmon / health | `sys.dm_os_performance_counters`, `sys.dm_os_ring_buffers`, `sys.dm_exec_requests` |
+| SP Trace | `sys.dm_xe_*` (Extended Events) or `sys.dm_exec_procedure_stats` |
+
+### Azure SQL Database branching
+
+Server-level views (`sys.master_files`, cross-database `tempdb.sys.database_files`, `sys.configurations`) don't exist on Azure SQL Database (`EngineEdition = 5`). Detect it and switch queries:
+
+```csharp
+var edition = await QFirst(conn, "SELECT CAST(SERVERPROPERTY('EngineEdition') AS INT) AS Edition");
+bool isAzureSqlDb = Convert.ToInt32(edition.Edition) == 5;
+```
+
+`GetDatabaseStorageAsync` and SP Trace (`IsAzureSqlDatabaseAsync`) follow this pattern.
+
+## UI conventions
+
+- **Themes:** `Styles/LightTheme.xaml` (default) and `DarkTheme.xaml`; `App.ToggleTheme()` swaps the merged dictionary. `Theme.xaml` is an old copy that nothing loads.
+- Use **brush keys**, never hex: `BgDeep`, `BgCard`, `BgSidebar`, `Accent`, `AccentLight`, `TextPrimary`, `TextMuted`, `Border`, `Success`, `Warning`, `Danger`.
+- Style keys: `NavButton`, `NavButtonActive`, `SectionHeader`, `KpiCard`, `KpiValue`, `KpiLabel`, `RefreshButton`, `SecondaryButton`. `DataGrid` has an implicit style.
+- Chart colours come from `Helpers/ChartTheme` (e.g. `ChartTheme.MutedAxisColor`, `ChartTheme.GridColor`) so charts follow the theme.
+- Shared building blocks: `Controls/GridFilterBox`, `TimeRangePicker`, `HealthThresholdsEditor`, `ProcessMapControl`; `Windows/SqlScriptWindow`, `QueryExecutionPlanWindow`; `Helpers/DataGridExport` (right-click menu), `DataGridRefresh` (keep sort and filter), `BaselineSeries`, `ClipboardHelper`.
+
+## Tech stack
+
+| Package | Version | Used in | Purpose |
+|---|---|---|---|
+| Dapper | 2.1.72 | Engine | Micro-ORM |
+| Microsoft.Data.SqlClient | 5.2.2 | Engine | SQL Server / Azure SQL driver |
+| Microsoft.Data.Sqlite | 8.0.31 | Engine | History file |
+| Microsoft.AspNetCore.OpenApi / Swashbuckle | 8.0.23 / 6.6.2 | Engine | Swagger (API mode only) |
+| LiveChartsCore.SkiaSharpView.WPF | 2.0.0-rc4.5 | Desktop | Charts |
+| System.Security.Cryptography.ProtectedData | 8.0.0 | Desktop | DPAPI |
+| xunit | 2.9.3 | Tests | Unit tests |

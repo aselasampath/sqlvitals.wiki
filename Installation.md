@@ -1,0 +1,77 @@
+# Installation
+
+SqlVitals installs with one guided setup file. You don't need .NET, admin rights or anything installed on the SQL Server.
+
+## What you need
+
+| | Requirement |
+|---|---|
+| **Your PC** | Windows 10 (version 1607 or later) or Windows 11, 64-bit |
+| **The database** | SQL Server (on-premises or in a VM), Azure SQL Managed Instance, or Azure SQL Database |
+| **Permission** | `VIEW SERVER STATE` (SQL Server, Managed Instance) or `VIEW DATABASE STATE` (Azure SQL Database). See [below](#ask-your-dba-for-permission). |
+| **Network** | Your PC must be able to reach the server's SQL port (1433 by default) |
+
+## Install
+
+1. Download `SqlVitals-Setup-<version>.exe` from the [Releases page](https://github.com/aselasampath/sqlvitals/releases). A `.sha256` file next to it lets you check that the download is intact.
+2. Run it. The wizard goes through **Welcome → System check → Options → Review → Install → Finish**.
+3. **System check** confirms your Windows version, free disk space and write permission, and that SqlVitals isn't already running. If something fails, it tells you how to fix it and offers **Check again**.
+4. **Options**: by default SqlVitals installs for you only, in `%LocalAppData%\Programs\SqlVitals`, with Start menu and desktop shortcuts. No admin rights are needed. You can pick another folder. A folder outside your user profile, with admin rights, installs for all users.
+5. Click **Install**, then **Launch SqlVitals** on the last page.
+
+On first launch the app opens **Settings** so you can add your first connection. Continue with [Getting Started](Getting-Started).
+
+> **If a step fails:** Setup offers **Retry** or **Cancel**. Cancel rolls everything back and restores your previous installation exactly.
+
+> **Windows SmartScreen:** if a build isn't code-signed, Windows may warn you before running it. Choose **More info → Run anyway** if you downloaded it from this repository.
+
+## Get the latest version
+
+Releases are published from time to time and can lag behind the code. To get the newest features before a release:
+
+- **From a pull request:** every PR to `main` builds an installer. Open the PR's *Checks* → the *Build Setup* run → **Artifacts** → `SqlVitals-Setup-<version>-pr<N>` (kept for 14 days).
+- **Build it yourself:** see [Building and Contributing](Building-and-Contributing#build-the-installer).
+
+## Upgrade, repair or uninstall
+
+- **Upgrade:** run the newer Setup. It detects the existing install and offers **Upgrade**.
+- **Repair:** *Windows Settings → Apps → SqlVitals → Modify*, or run Setup again and choose **Repair**.
+- **Uninstall:** *Windows Settings → Apps → SqlVitals → Uninstall*.
+
+Your saved connections and monitoring history are **kept** on upgrade, repair and uninstall. Uninstall deletes them only if you tick the box to do so. If you edited `appsettings.json` in the install folder, an upgrade keeps your copy and writes the new default beside it as `appsettings.json.new`.
+
+## Ask your DBA for permission
+
+SqlVitals needs permission to read SQL Server's diagnostic views. Send your DBA the statement that fits your server:
+
+```sql
+-- SQL Server (on-premises or VM) and Azure SQL Managed Instance
+GRANT VIEW SERVER STATE TO [your_login];
+
+-- Azure SQL Database (run in the user database)
+GRANT VIEW DATABASE STATE TO [your_user];
+```
+
+That covers every screen. The **SP Trace** screen works with it too, in a summary mode. To see every individual stored-procedure call, it needs one more permission. See [SP Trace](SP-Trace#permissions).
+
+Not sure what you have? Run this in SSMS or Azure Data Studio. `1` means yes:
+
+```sql
+-- SQL Server / Managed Instance
+SELECT HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE') AS CanReadDmvs;
+
+-- Azure SQL Database
+SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DATABASE STATE') AS CanReadDmvs;
+```
+
+---
+
+### Under the hood
+
+- Setup (`SqlVitals.Setup.exe`) targets .NET Framework 4.7.2, which ships with Windows 10 1803+ and Windows 11, so it runs on a clean PC. The app it installs is **self-contained**: the .NET 8 runtime is bundled.
+- Nothing is downloaded during install. The package is a zip embedded in the Setup exe, with a manifest of every file's size and SHA-256 hash.
+- **Transactional install:** files are unpacked to `.setup-staging`, verified against the manifest, then swapped in. Each replaced file is moved to `.setup-backup` first, so a cancel restores the previous version.
+- Only files listed in `install-manifest.txt` are replaced or removed on upgrade and uninstall. Manifest paths are validated so no file can land outside the install folder.
+- Setup hands over to a temporary copy of itself before changing the install folder, and always launches SqlVitals non-elevated.
+- The Setup log is `%TEMP%\SqlVitals-Setup-*.log`. It records steps and paths only.
+- Building the installer yourself is covered in [Building and Contributing](Building-and-Contributing#build-the-installer).
