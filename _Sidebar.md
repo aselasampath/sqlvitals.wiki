@@ -9,6 +9,7 @@
 **Monitoring**
 - [Live Monitoring](Live-Monitoring)
 - [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring)
+- [Alerts](Alerts)
 - [Wait Statistics](Wait-Statistics)
 - [History, Time Ranges and Baselines](History-Time-Ranges-and-Baselines)
 

@@ -18,6 +18,14 @@ Your login lacks `VIEW SERVER STATE` (or `VIEW DATABASE STATE` on Azure SQL Data
 **My Entra MFA connection's health dot stays ◯.**
 MFA connections start background monitoring only after you've switched to them once in the session, so you never get unexpected sign-in windows. Select it once after starting the app.
 
+## Alerts
+
+**The Alerts page has no alerts, but the health dot went 🟠.**
+An alert needs the indicator past its threshold for **3 samples in a row** (30 seconds at the default interval), so a brief spike changes the dot without raising one. Lower **Settings → Alerts → Raise an alert after** to alert sooner. Alerts are also raised only for monitored, saved connections: the active one and those with **Monitor in background**. See [Alerts](Alerts).
+
+**An alert ended with "Monitoring stopped".**
+Nothing was watching any more: collection was stopped on Live Metrics, the connection was edited or removed, or SqlVitals closed (or was killed). If the problem is still there, a new alert starts once monitoring resumes. See [Alerts → When monitoring stops](Alerts#when-monitoring-stops).
+
 ## Screens and data
 
 **A screen says a query timed out.**

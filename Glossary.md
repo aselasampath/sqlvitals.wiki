@@ -4,6 +4,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 
 | Term | Meaning |
 |---|---|
+| **Alert** | A record of one health indicator staying past its threshold for a few samples in a row: when it started and ended, and its worst value. See [Alerts](Alerts). |
 | **Azure SQL Database** | Microsoft's managed, single-database SQL service. Some server-level views aren't available on it, and SqlVitals adapts automatically. |
 | **Azure SQL Managed Instance (MI)** | A managed, near-complete SQL Server in Azure. Behaves like on-premises for SqlVitals. |
 | **Baseline** | A reference period to compare against. On trend pages: the same time last week. On Query Regressions: *the 7 days before* or *the same time last week*. |

@@ -13,7 +13,7 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 │      │                              │                                                              │
 │      │ RepositoryFactory            │ RefreshAsync()                                               │
 │      ▼                              ▼                                                              │
-│  MonitoringManager ──► MonitoringSession (one per connection) ──► health dot                       │
+│  MonitoringManager ──► MonitoringSession (one per connection) ──► health dot, alerts               │
 │                                │                                                                   │
 │  ExportService                 │ samples                                                           │
 └────────────────────────────────┼───────────────────────────────────────────────────────────────────┘
@@ -23,6 +23,7 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 │                 QueryRegressionRepository  ── all derive from BaseRepository (Q / QFirst / Exec)   │
 │  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds                                     │
 │  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
+│  Alerts/        AlertTracker, Alert, AlertSettings                                                  │
 │  Regressions/   RegressionWindows, QueryRegressionDetector                                          │
 │  Scripting/     CREATE / DROP / ALTER INDEX / UPDATE STATISTICS generators                          │
 │  Filtering/  Export/  Models/  Errors/      Controllers/ + ApiHost (optional REST, unused)           │
@@ -70,7 +71,10 @@ public interface IRefreshable
 ```text
 MonitoringManager ─ one MonitoringSession per connection with "Monitor in background"
    └─ every interval: repo → LiveMetricSample.From(previous, current)  (counters + ring buffer + requests)
-         ├─► HealthRules.Evaluate(sample, thresholds) → (level, reasons) → 🟢 🟠 🔴 dot + tooltip
+         ├─► HealthRules.Grade(sample, thresholds) → one reading per indicator
+         │     ├─► HealthRules.Summarize → (level, reasons) → 🟢 🟠 🔴 dot + tooltip
+         │     └─► AlertTracker.Evaluate → alert started / escalated / worsened / ended
+         │           └─► HistoryRecorder.RecordAlerts → alerts table;  MonitoringManager.AlertsChanged → Alerts page, sidebar count
          ├─► last 60 samples in memory (for the Live Metrics charts)
          ├─► HistoryRecorder.RecordSample(sample)
          └─► HistoryRecorder.CollectDetailIfDueAsync()
@@ -80,11 +84,15 @@ MonitoringManager ─ one MonitoringSession per connection with "Monitor in back
 
 `HealthRules.Evaluate` returns the worst level any indicator reached and one reason per indicator past its threshold. Page life expectancy and TempDB are skipped when the counter reads 0 (not reported, e.g. Azure SQL Database). Blocking is checked only when a session is blocked. Unreachable servers back off exponentially: `HealthRules.NextDelay` doubles the delay per consecutive failure, capped at 5 minutes. MFA connections, and SQL logins without a saved password, start only after the user has switched to them once.
 
-### 4. Reading history
+### 4. Alerts
+
+`AlertTracker` (one per monitored connection, owned by its `MonitoringSession`) keeps, per indicator, how many samples in a row were past a threshold, critical, or back to normal. An alert starts, escalates to critical or ends when a run reaches the count set in Settings (3 by default). Needing a run to end is the hysteresis that stops a value hovering around a threshold from raising repeated alerts. Pausing or disposing the session ends active alerts as *Monitoring stopped*. Changes go to the history as `AlertRecord`s, stored by alert id, and `HistoryWriter.EndAlertsLeftOpen()` runs at startup for alerts a killed run never ended. See [Alerts](Alerts#under-the-hood).
+
+### 5. Reading history
 
 `ConnectionHistory` (Desktop) → `HistoryReader` (Engine) opens its own short-lived read-only SQLite connection on a background thread, buckets the range to ≤ 600 points (`HistoryRange`), marks gaps (`HistoryGaps`), and for baselines shifts the window by 7 days of wall-clock time (`HistoryBaseline`, `BaselineTracker`). See [Monitoring History Database](Monitoring-History-Database).
 
-### 5. Query regressions
+### 6. Query regressions
 
 `QueryRegressionsPage` → `RegressionWindows` (recent + baseline periods) → `QueryRegressionRepository` (Query Store) **or** `HistoryReader` (`query_deltas`) → per-plan stats → `QueryRegressionDetector` with `RegressionCriteria` → rows ordered by extra time. See [Query Regressions](Query-Regressions#under-the-hood).
 

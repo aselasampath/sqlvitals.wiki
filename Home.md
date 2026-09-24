@@ -6,11 +6,12 @@ It answers questions like:
 
 - *Is the server healthy right now?* A coloured dot per connection, a live dashboard and a blocking map.
 - *Why is it slow?* Wait statistics, the busiest queries, blocked sessions, memory and TempDB pressure.
+- *What went wrong overnight, and when?* Alerts record every threshold breach with its start, end and worst value.
 - *What happened while I wasn't looking?* A local history of every monitored server, with charts for the last hour, day or week, and a comparison with the same time last week.
 - *Did a query get slower?* Automatic detection of query regressions, with the before and after execution plans.
 - *What should I fix?* Ready-to-review scripts for missing indexes, unused indexes, fragmentation and stale statistics. SqlVitals never runs them for you.
 
-> This wiki describes SqlVitals **0.33.0** (the current code on `main`). Download the installer from [Releases](https://github.com/aselasampath/sqlvitals/releases). If the latest release is older than 0.33.0, some features described here aren't in it yet. See [Installation](Installation#get-the-latest-version).
+> This wiki describes SqlVitals **0.34.0** (the current code on `main`). Download the installer from [Releases](https://github.com/aselasampath/sqlvitals/releases). If the latest release is older than 0.34.0, some features described here aren't in it yet. See [Installation](Installation#get-the-latest-version).
 
 ---
 
@@ -34,6 +35,7 @@ New to terms like *wait type*, *page life expectancy* or *Query Store*? See the 
 |---|---|---|---|
 | **Live health** | 💓 Live Metrics, 🔗 Processes, ⚡ Active Waits | Live charts, a visual blocking map, sessions waiting right now | [Live Monitoring](Live-Monitoring) |
 | **Connection health** | Sidebar health dot | 🟢 / 🟠 / 🔴 per connection, on thresholds you set | [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring) |
+| **Alerts** | 🔔 Alerts | A timeline of threshold breaches: when each started and ended, and its worst value | [Alerts](Alerts) |
 | **Waits** | 📊 Top Waits, 📈 Wait Trend | What SQL Server spends its time waiting on | [Wait Statistics](Wait-Statistics) |
 | **History** | Range picker on trend pages | Last 1h / 24h / 7d / custom, and *Compare to baseline* | [History, Time Ranges and Baselines](History-Time-Ranges-and-Baselines) |
 | **Queries** | 📋 Query Store, 🔥 Resource Queries, ⚠️ Implicit Conv., 🔎 Plan Cache Health | The most expensive queries and plan problems | [Query Performance](Query-Performance) |
@@ -42,7 +44,7 @@ New to terms like *wait type*, *page life expectancy* or *Query Store*? See the 
 | **Maintenance** | 🔍 Index Health, 📉 Stale Stats | CREATE / DROP / REBUILD / UPDATE STATISTICS scripts | [Index and Statistics Maintenance](Index-and-Statistics-Maintenance) |
 | **Resources** | 🗄️ TempDB, 🧠 Memory Grants, 🗄️ DB Storage, 🔌 App Connections, 📈 Perfmon | Memory, TempDB, storage, configuration, counters | [Server Resources](Server-Resources) |
 | **Sharing** | Right-click on any grid, 📤 Export / AI | Copy, CSV, and a text report to paste into an AI assistant | [Working with Grids](Working-with-Grids), [Export for AI](Export-for-AI) |
-| **Setup** | ⚙️ Settings | Connections, thresholds, history, theme, logs | [Connections](Connections), [Settings](Settings) |
+| **Setup** | ⚙️ Settings | Connections, thresholds, alerts, history, theme, logs | [Connections](Connections), [Settings](Settings) |
 
 ---
 

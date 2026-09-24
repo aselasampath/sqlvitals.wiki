@@ -103,5 +103,6 @@ This is usually **blocking**.
 
 1. Add each server in **⚙️ Settings** with **Monitor in background** ticked.
 2. Glance at the **health dots** in the sidebar selector. 🟠 or 🔴? Hover for why.
-3. Servers that always run hot: tick **Use its own health thresholds** so they don't cry wolf.
-4. Use **Settings → Monitoring History** to keep 14+ days, so you can compare against last week.
+3. Open **🔔 Alerts** to see what went wrong while you weren't looking, and when. Filter by connection. See [Alerts](Alerts).
+4. Servers that always run hot: tick **Use its own health thresholds** so they don't cry wolf.
+5. Use **Settings → Monitoring History** to keep 14+ days, so you can compare against last week, and keep the alerts that long.

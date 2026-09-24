@@ -9,13 +9,14 @@ SqlVitals saves every background-monitored connection to a local **SQLite** file
 | **Location** | `%LocalAppData%\SqlVitals\history.db` (plus `history.db-wal` / `-shm` while in use) |
 | **Why local, not roaming** | The file grows, and SQLite's WAL mode doesn't work on the network shares roaming profiles are often redirected to |
 | **Why SQLite** | Recorded on [issue #28](https://github.com/aselasampath/sqlvitals/issues/28) (vs DuckDB, LiteDB, flat files) |
-| **Schema version** | `PRAGMA user_version`: 1 from v0.28, **2** from v0.30 (adds `counter_values`) |
+| **Schema version** | `PRAGMA user_version`: 1 from v0.28, 2 from v0.30 (adds `counter_values`), **3** from v0.34 (adds `alerts`) |
 
-## Two tiers
+## What's recorded
 
 | Tier | Written | Source on the server | Tables |
 |---|---|---|---|
 | **Samples** | Every Live Metrics interval (10 s default) | The Live Metrics query itself; **no extra server query** | `metric_samples` |
+| **Alerts** | When an [alert](Alerts) starts, escalates, gets worse or ends | Worked out from the samples; **no server query** | `alerts` |
 | **Detail snapshots** | Every 5 min by default (1 / 5 / 15 / 30) | `sys.dm_os_wait_stats`, `sys.dm_io_virtual_file_stats`, `sys.dm_exec_query_stats` (top 20 by CPU, grouped by `query_hash`), memory counters, `sys.dm_os_performance_counters` | `detail_snapshots` + `wait_deltas`, `file_io_deltas`, `query_deltas`, `query_texts`, `counter_values` |
 
 Detail tables hold the **change over the interval** (deltas), not the server's cumulative totals.
@@ -28,7 +29,8 @@ connections ─┬─< metric_samples
              │                     ├─< file_io_deltas
              │                     ├─< query_deltas >── query_texts (by connection_id + query_hash)
              │                     └─< counter_values
-             └─< query_texts
+             ├─< query_texts
+             └─< alerts
 ```
 
 | Table | Key columns | Notes |
@@ -41,6 +43,7 @@ connections ─┬─< metric_samples
 | `query_deltas` | `snapshot_id`, `query_hash`, `executions`, `worker_time_us`, `elapsed_time_us`, `logical_reads`, `logical_writes` | Top 20 by CPU per snapshot |
 | `query_texts` | `connection_id`, `query_hash`, `database_name`, `query_text`, `last_seen_utc` | Stored **once** per hash per connection, cut to 4,000 characters |
 | `counter_values` | `snapshot_id`, `counter_name`, `value` | Per-second counters as rates over the interval; others as they stood. Zeros not stored. |
+| `alerts` | `alert_id` (PK, text), `connection_id`, `indicator`, `severity`, `started_utc`, `ended_utc`, `value`, `threshold`, `detail`, `end_reason` | One row per alert, updated in place as it changes. See [below](#alerts). |
 
 **Times:** `captured_utc` is **UTC epoch milliseconds from this PC**. `server_time` is the server's own clock, as text.
 
@@ -97,6 +100,20 @@ ORDER BY cpu_ms DESC
 LIMIT 20;
 ```
 
+**Alerts in the last 7 days, longest first:**
+
+```sql
+SELECT c.name AS connection, a.indicator, a.severity,
+       datetime(a.started_utc / 1000, 'unixepoch', 'localtime') AS started_local,
+       datetime(a.ended_utc / 1000, 'unixepoch', 'localtime')   AS ended_local,
+       ROUND((COALESCE(a.ended_utc, strftime('%s', 'now') * 1000) - a.started_utc) / 60000.0, 1) AS minutes,
+       a.value, a.threshold, a.detail, a.end_reason
+FROM alerts a
+JOIN connections c USING (connection_id)
+WHERE COALESCE(a.ended_utc, strftime('%s', 'now') * 1000) > (strftime('%s', 'now') - 7 * 86400) * 1000
+ORDER BY minutes DESC;
+```
+
 **Average read and write latency per file:**
 
 ```sql
@@ -111,6 +128,24 @@ ORDER BY avg_read_ms DESC;
 ```
 
 > Don't write to the file while SqlVitals is running. Treat it as read-only.
+
+## Alerts
+
+The `alerts` table is the timeline behind the [Alerts](Alerts) page.
+
+| Column | Meaning |
+|---|---|
+| `alert_id` | A GUID. A later record of the same alert (worse value, escalation, end) replaces the row. |
+| `indicator` | `Cpu`, `Blocking`, `PageLifeExpectancy`, `MemoryGrantsPending`, `LogSpace` or `TempDbSpace` |
+| `severity` | `Warning` or `Critical`: the worst level it held for the set number of samples |
+| `started_utc` / `ended_utc` | UTC epoch ms on this PC: the first sample past the threshold, and the first back to normal. `ended_utc` is NULL while the alert is active. |
+| `value` | The worst figure: the highest, or the lowest for page life expectancy. Blocking in seconds. |
+| `threshold` | The threshold of its severity that was crossed |
+| `detail` | The health dot's reason text at the worst value, e.g. `Log 93% full (Sales)` |
+| `end_reason` | `Recovered`, or `MonitoringStopped` (paused, connection edited or removed, app closed, or left active by a run that was killed; see [Alerts](Alerts#when-monitoring-stops)) |
+
+- **Retention:** an alert is purged with the rest of the history, counted from when it **ended**. An active alert is never purged.
+- **Left active by a crash:** at startup, before anything else is written, SqlVitals ends every alert still active in the file at the last `metric_samples` row of its connection since it started.
 
 ## How it's written
 
@@ -135,6 +170,7 @@ ORDER BY avg_read_ms DESC;
 | `HistoryReader.cs` | Read-only: ranges for trend pages, averaged into buckets |
 | `HistoryRange.cs`, `HistoryGaps.cs` | Range choices and bucket sizes; where a line breaks |
 | `HistoryBaseline.cs` | The same time last week, lined up under current data |
+| `../Alerts/AlertTracker.cs` | Per connection: turns graded samples into alerts, saved as `AlertRecord`s |
 | `Repositories/HistoryRepository.cs` | The server-side reads for the detail snapshot |
 
 ## Privacy

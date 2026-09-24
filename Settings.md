@@ -10,6 +10,7 @@
 | [Command Timeout](#command-timeout) | How long a query may run | below |
 | [Monitoring History](#monitoring-history) | Snapshot interval, retention, clearing | below |
 | [Health Thresholds](#health-thresholds) | When the health dot turns 🟠 or 🔴 | [Health Dot](Health-Dot-and-Background-Monitoring) |
+| [Alerts](#alerts) | How long a breach lasts before it's recorded as an alert | [Alerts](Alerts) |
 | [Appearance](#appearance) | Light or dark theme | below |
 | [Diagnostics](#diagnostics) | The app's log files | below |
 
@@ -32,13 +33,21 @@ It applies to **every** connection, including background monitoring, and is save
 
 The section also shows the **history file's size** on disk, updated while the page is open.
 
-**🗑 Clear history** deletes all history for **every** connection, after a confirmation. Monitoring carries on, and new history is saved from the next sample. This can't be undone.
+**🗑 Clear history** deletes all history, alerts included, for **every** connection, after a confirmation. Monitoring carries on, and new history is saved from the next sample. This can't be undone.
 
 See [History, Time Ranges and Baselines](History-Time-Ranges-and-Baselines) and the technical [Monitoring History Database](Monitoring-History-Database).
 
 ## Health Thresholds
 
 A **Warning** and **Critical** box for each health indicator. Leave a box blank to turn that level off. **💾 Save thresholds** applies them; **↺ Defaults** puts the defaults back in the boxes. See [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring).
+
+## Alerts
+
+| Setting | Choices | Default | Effect |
+|---|---|---|---|
+| **Raise an alert after** | 1, 2, 3, 5, 10 samples | 3 | Samples in a row past a health threshold before an [alert](Alerts) starts. The same number back to normal ends it, so a value hovering around a threshold raises one alert, not many. At the default 10-second Live Metrics interval, 3 samples is 30 seconds. Saved as soon as you pick it and applied from the next sample. |
+
+What raises an alert is set by the health thresholds above.
 
 ## Appearance
 
@@ -58,7 +67,7 @@ SqlVitals writes errors and warnings to a daily log file. **Open log folder** op
 
 | What | Where | Notes |
 |---|---|---|
-| Connections, command timeout, thresholds, history settings, regression criteria | `%AppData%\SqlVitals\settings.dat` | Per Windows user, DPAPI-encrypted. Roams with your profile. |
+| Connections, command timeout, thresholds, alert samples, history settings, regression criteria | `%AppData%\SqlVitals\settings.dat` | Per Windows user, DPAPI-encrypted. Roams with your profile. |
 | Monitoring history | `%LocalAppData%\SqlVitals\history.db` | Local, not roaming. See [Monitoring History Database](Monitoring-History-Database). |
 | Logs | `%AppData%\SqlVitals\logs\` | 14-day retention (`Services/AppLog.cs`) |
 | Defaults | `appsettings.json` in the install folder | `QuerySettings:CommandTimeoutSeconds` (30), `QuerySettings:UseNoLock` (true), fallback `ConnectionStrings:SqlServer`, `TraceSettings:SessionName` |

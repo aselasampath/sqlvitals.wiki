@@ -15,6 +15,8 @@ Every saved connection has a **health dot** in the sidebar's connection selector
 
 **Hover the dot** to see which indicator caused the colour and its current value.
 
+The dot shows the state **now**. When an indicator stays past a threshold for a few samples in a row, SqlVitals also records an **alert**, so you can see later when it started and ended. See [Alerts](Alerts).
+
 ## What is checked
 
 | Indicator | In plain words | Warning | Critical |
@@ -32,7 +34,7 @@ These are the defaults. **off** means that level isn't checked.
 
 1. Go to **⚙️ Settings → Health Thresholds**.
 2. Each indicator has a **Warning** box and a **Critical** box. **Leave a box blank to turn that level off.**
-3. Click **💾 Save thresholds**. The dots update straight away. **↺ Defaults** puts the default values back in the boxes; click Save to use them.
+3. Click **💾 Save thresholds**. The dots update straight away, and [alerts](Alerts) use the new values from the next sample. **↺ Defaults** puts the default values back in the boxes; click Save to use them.
 
 The critical value must be past the warning one: higher, or lower for page life expectancy.
 
@@ -66,8 +68,8 @@ Good to know:
 ### Under the hood
 
 - **Sources:** CPU comes from `sys.dm_os_ring_buffers` (scheduler monitor). Blocking is the longest `wait_time` of a blocked request in `sys.dm_exec_requests`. Page life expectancy and memory grants pending are Buffer Manager and Memory Manager counters. Log space is the maximum `Percent Log Used` across databases. TempDB is `Free Space in tempdb` against `Data File(s) Size`. All come from `sys.dm_os_performance_counters`.
-- **No extra query:** blocking, log and TempDB are read by the same Live Metrics query that feeds the charts. They grade the dot only and aren't saved to history.
+- **No extra query:** blocking, log and TempDB are read by the same Live Metrics query that feeds the charts. Their figures aren't saved to history, but [alerts](Alerts) on them are.
 - **Missing counters:** an indicator the server doesn't report (some counters are missing on certain Azure SQL tiers) is left out of the grade, not flagged.
 - **Validation:** values out of range in a hand-edited `settings.dat` fall back to the defaults.
-- **Code:** thresholds and grading are in `SqlVitals/Engine/Monitoring/` (`HealthThresholds`, `HealthRules`, `LiveMetricSample`). Collectors are run by `Desktop/Services/MonitoringManager.cs`, one `MonitoringSession` per connection. The editor is `Desktop/Controls/HealthThresholdsEditor`.
+- **Code:** thresholds and grading are in `SqlVitals/Engine/Monitoring/` (`HealthThresholds`, `HealthRules`, `LiveMetricSample`). `HealthRules.Grade` grades each indicator separately; `Evaluate` (the dot) and the [alert tracker](Alerts#under-the-hood) both use it. Collectors are run by `Desktop/Services/MonitoringManager.cs`, one `MonitoringSession` per connection. The editor is `Desktop/Controls/HealthThresholdsEditor`.
 - **Backoff:** unreachable servers retry with exponential backoff, capped at 5 minutes.
