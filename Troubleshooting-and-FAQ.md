@@ -24,7 +24,27 @@ MFA connections start background monitoring only after you've switched to them o
 An alert needs the indicator past its threshold for **3 samples in a row** (30 seconds at the default interval), so a brief spike changes the dot without raising one. Lower **Settings → Alerts → Raise an alert after** to alert sooner. Alerts are also raised only for monitored, saved connections: the active one and those with **Monitor in background**. See [Alerts](Alerts).
 
 **An alert ended with "Monitoring stopped".**
-Nothing was watching any more: collection was stopped on Live Metrics, the connection was edited or removed, or SqlVitals closed (or was killed). If the problem is still there, a new alert starts once monitoring resumes. See [Alerts → When monitoring stops](Alerts#when-monitoring-stops).
+Nothing was watching any more: collection was stopped on Live Metrics, the connection was edited or removed, or SqlVitals exited (or was killed). If the problem is still there, a new alert starts once monitoring resumes. See [Alerts → When monitoring stops](Alerts#when-monitoring-stops).
+
+## Notifications and the notification area
+
+**I closed the window but SqlVitals is still running.**
+That's the default from 0.35.0: closing or minimizing hides it to the notification area so monitoring and alerts carry on. Right-click the SqlVitals icon (beside the clock; it may be under **^**) → **Exit** to quit, or turn it off in **Settings → Notification Area**. See [Notifications and Tray](Notifications-and-Tray).
+
+**Where did the window go? Starting SqlVitals again does nothing.**
+It's running in the notification area, and starting it again brings that copy to the front. If no window appears, click the SqlVitals icon in the notification area.
+
+**No notification appeared when an alert started.**
+Check, in order:
+1. The alert is on the **Alerts** page. No alert means no notification: see *The Alerts page has no alerts* above.
+2. The connection is ticked in **Settings → Alerts → Windows notifications**.
+3. Windows **Do Not Disturb** / **Focus** is off. Otherwise the notification waits in the notification centre.
+4. **Windows Settings → System → Notifications → SqlVitals** is on.
+
+An alert getting worse or ending doesn't notify; only starting or turning critical does.
+
+**Setup says SqlVitals is running, but I closed it.**
+Closing only hides it. Right-click its icon in the notification area → **Exit**, then click **Check again** (or **Retry**) in Setup.
 
 ## Screens and data
 
@@ -49,6 +69,9 @@ History is only recorded while SqlVitals is running and the connection has **Mon
 **Compare to baseline shows no dashed line.**
 Nothing was recorded at the same time last week. Keep history for at least 14 days (**Settings → Monitoring History**).
 
+**The execution plan window shows no diagram.**
+*"No execution plan available — the plan may have been evicted from cache"* means SQL Server has already evicted the plan: run the query again, or find it in Query Store. If the XML can't be read, the parser's message is shown and the **XML** tab still has what was received. See [Execution Plans](Execution-Plans#when-theres-no-diagram).
+
 **The Cardinality Misestimates or Skewed Parallelism tab is empty.**
 These *(live)* tabs only show queries running at that moment, and need lightweight query profiling (default from SQL Server 2019 and in Azure SQL). Refresh while the problem is happening.
 
@@ -61,7 +84,7 @@ When automatic refresh fails, SqlVitals shows the error in the status bar instea
 Your login can't create Extended Events sessions. You still get per-procedure totals. For per-call rows, see [SP Trace → Permissions](SP-Trace#permissions).
 
 **Is a trace session left running on my server?**
-No. It's dropped on Stop, when you leave the page, and when the app closes. A session left by a crash is removed at the next Start. To check or remove it by hand, see [SP Trace → Under the hood](SP-Trace#under-the-hood).
+Not after you stop it. It's dropped on Stop, when you leave the page, and when the app exits. Closing the window only hides it to the notification area, and a running trace keeps running until you stop it or choose **Exit**. A session left by a crash is removed at the next Start. To check or remove it by hand, see [SP Trace → Under the hood](SP-Trace#under-the-hood).
 
 ## General
 

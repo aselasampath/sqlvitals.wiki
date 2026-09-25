@@ -10,7 +10,8 @@
 | [Command Timeout](#command-timeout) | How long a query may run | below |
 | [Monitoring History](#monitoring-history) | Snapshot interval, retention, clearing | below |
 | [Health Thresholds](#health-thresholds) | When the health dot turns 🟠 or 🔴 | [Health Dot](Health-Dot-and-Background-Monitoring) |
-| [Alerts](#alerts) | How long a breach lasts before it's recorded as an alert | [Alerts](Alerts) |
+| [Alerts](#alerts) | How long a breach lasts before it's recorded as an alert; which connections raise Windows notifications | [Alerts](Alerts), [Notifications and Tray](Notifications-and-Tray) |
+| [Notification Area](#notification-area) | Whether minimizing or closing the window keeps SqlVitals running | [Notifications and Tray](Notifications-and-Tray) |
 | [Appearance](#appearance) | Light or dark theme | below |
 | [Diagnostics](#diagnostics) | The app's log files | below |
 
@@ -46,8 +47,17 @@ A **Warning** and **Critical** box for each health indicator. Leave a box blank 
 | Setting | Choices | Default | Effect |
 |---|---|---|---|
 | **Raise an alert after** | 1, 2, 3, 5, 10 samples | 3 | Samples in a row past a health threshold before an [alert](Alerts) starts. The same number back to normal ends it, so a value hovering around a threshold raises one alert, not many. At the default 10-second Live Metrics interval, 3 samples is 30 seconds. Saved as soon as you pick it and applied from the next sample. |
+| **Windows notifications** | A tick box per saved connection | Ticked | A ticked connection raises a [Windows notification](Notifications-and-Tray#windows-notifications) when one of its alerts starts or turns critical; untick it to mute it. Saved as soon as you click, without testing the connection, so a server that's down can be muted. Muted alerts are still recorded and listed. Also in the notification-area icon's menu (**Notifications**). |
 
 What raises an alert is set by the health thresholds above.
+
+## Notification Area
+
+| Setting | Default | Effect |
+|---|---|---|
+| **Keep SqlVitals running in the notification area when the window is minimized or closed** | On | Minimizing or closing hides the window to the notification area, and monitoring, history, alerts and notifications carry on. Click the icon to bring it back; right-click it → **Exit** to quit. Off: minimizing goes to the taskbar and closing the window exits. Saved as soon as you click. |
+
+See [Notifications and Tray](Notifications-and-Tray).
 
 ## Appearance
 
@@ -67,7 +77,7 @@ SqlVitals writes errors and warnings to a daily log file. **Open log folder** op
 
 | What | Where | Notes |
 |---|---|---|
-| Connections, command timeout, thresholds, alert samples, history settings, regression criteria | `%AppData%\SqlVitals\settings.dat` | Per Windows user, DPAPI-encrypted. Roams with your profile. |
+| Connections, command timeout, thresholds, alert samples, muted connections, notification-area choice, history settings, regression criteria | `%AppData%\SqlVitals\settings.dat` | Per Windows user, DPAPI-encrypted. Roams with your profile. |
 | Monitoring history | `%LocalAppData%\SqlVitals\history.db` | Local, not roaming. See [Monitoring History Database](Monitoring-History-Database). |
 | Logs | `%AppData%\SqlVitals\logs\` | 14-day retention (`Services/AppLog.cs`) |
 | Defaults | `appsettings.json` in the install folder | `QuerySettings:CommandTimeoutSeconds` (30), `QuerySettings:UseNoLock` (true), fallback `ConnectionStrings:SqlServer`, `TraceSettings:SessionName` |

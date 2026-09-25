@@ -10,11 +10,13 @@
 - [Live Monitoring](Live-Monitoring)
 - [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring)
 - [Alerts](Alerts)
+- [Notifications and Tray](Notifications-and-Tray)
 - [Wait Statistics](Wait-Statistics)
 - [History, Time Ranges and Baselines](History-Time-Ranges-and-Baselines)
 
 **Queries**
 - [Query Performance](Query-Performance)
+- [Execution Plans](Execution-Plans)
 - [Query Regressions](Query-Regressions)
 - [SP Trace](SP-Trace)
 

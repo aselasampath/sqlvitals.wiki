@@ -29,7 +29,7 @@ dotnet test SqlVitals\Engine.Tests
 dotnet test SqlVitals\Installer.Tests
 ```
 
-**Rebuild while the app is running** (otherwise the build fails with *file locked*):
+**Rebuild while the app is running** (otherwise the build fails with *file locked*). Closing the window doesn't exit SqlVitals by default: it keeps running in the notification area. Choose **Exit** from its icon's menu, or:
 
 ```powershell
 Get-Process -Name "SqlVitals.Desktop" -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -38,6 +38,8 @@ Start-Process "SqlVitals\Desktop\bin\Debug\net8.0-windows\SqlVitals.Desktop.exe"
 ```
 
 **Visual Studio:** open `SqlVitalsDashboard.slnx`, set `SqlVitals.Desktop` as the startup project, press **F5**.
+
+**Only one SqlVitals runs per Windows session**, whichever exe it is. If an installed copy is running (perhaps hidden in the notification area), starting your dev build just brings the installed copy to the front and exits. Exit the installed copy first. They share `settings.dat` and `history.db`, which is why they can't run side by side.
 
 ## Repository layout
 

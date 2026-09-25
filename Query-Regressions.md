@@ -35,7 +35,7 @@ The list starts with the **costliest regression** (at most 200 rows).
 | **Runs before / now** | Executions in each period |
 | **Extra time ms** | How much **longer** the recent runs took in total than they would have at the old average. The best measure of real impact. |
 | **Plan change** | **New plan** when the recent plan never ran in the baseline. This is the classic sign of a plan regression. |
-| **Execution plan** | **Now** opens the plan used most recently. **Before** (Query Store only) opens the baseline plan when it was different. |
+| **Execution plan** | **Now** opens the plan used most recently. **Before** (Query Store only) opens the baseline plan when it was different. Both open as a [graphical plan](Execution-Plans), so you can open them side by side and see what changed. |
 | **Query Text** | The statement |
 
 Figures that crossed the threshold are shown **in red**.

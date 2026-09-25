@@ -142,7 +142,7 @@ The `alerts` table is the timeline behind the [Alerts](Alerts) page.
 | `value` | The worst figure: the highest, or the lowest for page life expectancy. Blocking in seconds. |
 | `threshold` | The threshold of its severity that was crossed |
 | `detail` | The health dot's reason text at the worst value, e.g. `Log 93% full (Sales)` |
-| `end_reason` | `Recovered`, or `MonitoringStopped` (paused, connection edited or removed, app closed, or left active by a run that was killed; see [Alerts](Alerts#when-monitoring-stops)) |
+| `end_reason` | `Recovered`, or `MonitoringStopped` (paused, connection edited or removed, app exited, or left active by a run that was killed; see [Alerts](Alerts#when-monitoring-stops)) |
 
 - **Retention:** an alert is purged with the rest of the history, counted from when it **ended**. An active alert is never purged.
 - **Left active by a crash:** at startup, before anything else is written, SqlVitals ends every alert still active in the file at the last `metric_samples` row of its connection since it started.

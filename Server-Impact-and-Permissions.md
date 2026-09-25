@@ -5,10 +5,10 @@
 ## Summary
 
 - **Read-only.** SqlVitals reads DMVs and catalog views. It creates no objects, jobs, tables or agents on the server.
-- **One exception:** [SP Trace](SP-Trace) creates a temporary Extended Events session **only when a user presses Start**, and drops it on Stop, on leaving the page, and on app close.
+- **One exception:** [SP Trace](SP-Trace) creates a temporary Extended Events session **only when a user presses Start**, and drops it on Stop, on leaving the page, and when the app exits.
 - **Never runs generated scripts.** Index and statistics scripts are shown for review only.
 - **Never blocks.** Every query runs under `READ UNCOMMITTED` with a command timeout (30 s by default).
-- **No agent, no service, no inbound ports.** It's a desktop app making ordinary client connections.
+- **No agent, no service, no inbound ports.** It's a desktop app making ordinary client connections. From 0.35.0 closing its window hides it to the [notification area](Notifications-and-Tray) by default, so its background monitoring carries on until the user chooses **Exit**. The load is the same as with the window open.
 
 ## What runs, and when
 

@@ -54,7 +54,7 @@ This is usually **blocking**.
 1. **🐢 Query Regressions**. Set **Recent** to cover the time since the release, e.g. *last 4 hours*.
 2. **Compared with: The 7 days before**.
 3. Sort by **Extra time ms**. That's the real impact.
-4. **Plan change = New plan**? Click **Now** and **Before**, save both as `.sqlplan`, and compare them in SSMS.
+4. **Plan change = New plan**? Click **Now** and **Before** to open both [graphical plans](Execution-Plans) side by side. Look for a scan where there was a seek, a different join type, or a new **⚠** (spill, missing statistics). Save both as `.sqlplan` to keep them.
 5. Quick fix: force the old plan in SSMS's Query Store reports. Proper fix: find why the plan changed. Check 📉 **Stale Stats**, parameter sniffing, or new or dropped indexes.
 
 ## Is today normal?
@@ -66,7 +66,7 @@ This is usually **blocking**.
 ## CPU is high
 
 1. **🔥 Resource Queries → By CPU**. Sort by *Total CPU µs* (total cost) or *Avg CPU µs* (per run).
-2. **View Plan** on the top queries. Look for scans on big tables and big sorts.
+2. **View Plan** on the top queries. In the [graphical plan](Execution-Plans), look at the highlighted (≥ 25 % cost) operators: scans on big tables, big sorts, and **⚠** warnings. A green missing-index hint is worth reviewing.
 3. **⚠️ Implicit Conv.**: data-type mismatches cause scans that burn CPU.
 4. **🔎 Plan Cache Health → Multi-Plan Queries**: many compilations cost CPU too.
 5. **🗄️ DB Storage → Max DOP / Cost Threshold**: a cost threshold of 5 (the default) often causes too much parallelism (`CXPACKET` waits).

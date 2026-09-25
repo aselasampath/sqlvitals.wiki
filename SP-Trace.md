@@ -10,7 +10,7 @@
 2. Pick a **Poll** interval: how often new calls are fetched.
 3. Press **● Start Trace**. The badge in the status strip shows the [capture mode](#two-capture-modes).
 4. Watch the **Live Calls** tab fill. **Auto-scroll** keeps the newest call in view. **Clear** empties the list.
-5. Press **■ Stop Trace** when you're done. The trace also stops when you leave the page or close the app.
+5. Press **■ Stop Trace** when you're done. The trace also stops when you leave the page or exit the app. Closing or minimizing the window only [hides it to the notification area](Notifications-and-Tray#running-in-the-notification-area) by default, and a running trace **keeps running** until you stop it or choose **Exit**.
 
 ### Live Calls tab
 
@@ -27,7 +27,7 @@ Narrow the list with the filters above it:
 | **Hide sp_reset_connection** | Hides connection-pool resets, which are noise for most investigations |
 | **Hide sp_executesql** | Hides parameterised ad-hoc batches. Their statement text is often the real query, so untick this if you're hunting an ORM's SQL. |
 
-**Clear filters** resets them. Select a row to see its **Statement**. **View Plan** shows the procedure's cached execution plan, and **Copy** copies the statement.
+**Clear filters** resets them. Select a row to see its **Statement**. **View Plan** shows the procedure's cached execution plan as a [graphical plan](Execution-Plans), and **Copy** copies the statement.
 
 ### By Procedure tab
 
@@ -71,7 +71,7 @@ Tracing a busy server isn't free, so SP Trace:
 
 ### Under the hood
 
-**Event session lifecycle.** The session is named `SqlVitals_SpTrace` (`TraceSettings:SessionName`), uses a `ring_buffer` target, and is **created on Start and dropped on Stop**. It's also dropped when you navigate away and when the app closes. `MainWindow.OnClosing` calls `SpTracePage.PrepareForShutdown()` to stop the poll timer, then waits up to 20 s for the drop. Any session left by a crash is dropped by name before the next one is created. Nothing is left running on the server.
+**Event session lifecycle.** The session is named `SqlVitals_SpTrace` (`TraceSettings:SessionName`), uses a `ring_buffer` target, and is **created on Start and dropped on Stop**. It's also dropped when you navigate away and when the app exits (hiding the window to the notification area doesn't count). `MainWindow.OnClosing`, on a real exit, calls `SpTracePage.PrepareForShutdown()` to stop the poll timer, then waits up to 20 s for the drop. Any session left by a crash is dropped by name before the next one is created. Nothing is left running on the server.
 
 **Two events are captured**, because how the caller is written decides which one fires:
 

@@ -2,7 +2,7 @@
 
 The health dot tells you what's wrong **now**. **Alerts** tell you what went wrong **and when**: every time a monitored server stays past one of its [health thresholds](Health-Dot-and-Background-Monitoring#what-is-checked), SqlVitals records an alert with its start time, end time and worst value. You can look back at the timeline after a busy night.
 
-> **Where:** sidebar → 🔔 Alerts · **Configure:** ⚙️ Settings → *Alerts* (and *Health Thresholds*) · **Since:** 0.34.0
+> **Where:** sidebar → 🔔 Alerts, or click an alert's Windows notification · **Configure:** ⚙️ Settings → *Alerts* (and *Health Thresholds*) · **Since:** 0.34.0 (notifications 0.35.0)
 
 ## How an alert starts and ends
 
@@ -58,7 +58,7 @@ An alert needs someone watching. When nothing is, active alerts end with **Ended
 
 - you pressed **Stop** on Live Metrics for that connection;
 - you edited or removed the connection;
-- you closed SqlVitals;
+- you exited SqlVitals (**Exit** in its notification-area menu, or closing the window when [running in the notification area](Notifications-and-Tray#running-in-the-notification-area) is off). Just closing or minimizing the window, by default, keeps monitoring running;
 - SqlVitals was killed or the PC turned off. Those alerts are ended the next time SqlVitals starts, at the last sample it had saved for that connection.
 
 If the problem is still there when monitoring resumes, a **new** alert starts after the usual run of samples.
@@ -70,14 +70,14 @@ A **failed collection** (the server can't be reached) counts neither way, so an 
 - **Which connections:** only saved connections that are monitored, meaning the active one and those with **Monitor in background** ticked. If you pick a connection that isn't monitored, the page says why.
 - **No extra load on the server:** alerts are worked out from the samples SqlVitals already collects.
 - **How long they're kept:** as long as the rest of the [history](Settings#monitoring-history), counted from when the alert ended. An active alert is never deleted. **Clear history** deletes alerts too.
-- **Notifications:** alerts are listed in the app only for now. Windows notifications are planned in [#35](https://github.com/aselasampath/sqlvitals/issues/35).
-- **Two SqlVitals windows** share one history file and each record their own alerts. Starting the second one ends the alerts the first has active, since it can't tell them from ones a crash left behind. They're saved as active again as soon as they change.
+- **Notifications:** from 0.35.0 a Windows notification appears when an alert starts or turns critical; clicking it opens this page filtered to that connection. Mute a connection in **Settings → Alerts → Windows notifications**. See [Notifications and Tray](Notifications-and-Tray).
+- **One SqlVitals at a time:** from 0.35.0, starting SqlVitals again brings the running copy to the front instead of opening a second one. (Before that, a second copy shared the history file and ended the first one's active alerts when it started.)
 
 ---
 
 ### Under the hood
 
 - **Pure logic:** `SqlVitals/Engine/Alerts/AlertTracker.cs`, one per monitored connection. `HealthRules.Grade(sample, thresholds)` gives one `HealthReading` per indicator; the tracker turns them into `AlertChange`s (*Started*, *Escalated*, *Worsened*, *Ended*). An indicator with no figure (nothing blocked, a counter not reported) counts as normal. Unit tested in `Engine.Tests/Alerts/`.
-- **Wiring:** `MonitoringSession` runs the tracker after every successful collection while it's running, and stops it on Pause and Dispose. `MonitoringManager` raises `AlertsChanged` for the page and the sidebar count, and applies the Settings value (`AlertSamples` in `settings.dat`).
+- **Wiring:** `MonitoringSession` runs the tracker after every successful collection while it's running, and stops it on Pause and Dispose. `MonitoringManager` raises `AlertsChanged` for the page, the sidebar count and the [Windows notification](Notifications-and-Tray#under-the-hood), and applies the Settings value (`AlertSamples` in `settings.dat`).
 - **Storage:** each change is queued to the history writer as an `AlertRecord` and saved to the `alerts` table by its id (insert or update), so a lost record is corrected by the next one. At startup, `HistoryWriter.EndAlertsLeftOpen()` ends alerts a previous run left active. See [Monitoring History Database](Monitoring-History-Database#alerts).
 - **Reading:** `HistoryReader.ReadAlerts(connectionId, from, to)`. The page merges in the running sessions' active alerts, so a new alert shows before it has been written.

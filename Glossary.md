@@ -20,7 +20,8 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Detail snapshot** | SqlVitals' periodic (5-minute default) save of waits per type, file I/O, top queries, memory and counters |
 | **DMV** | *Dynamic Management View*: SQL Server's built-in diagnostic views (`sys.dm_*`), which SqlVitals reads |
 | **DPAPI** | Windows' data-protection API. SqlVitals uses it to encrypt saved connections so only your Windows account can read them. |
-| **Execution plan** | The steps SQL Server chose to run a query: which indexes, joins and order. Saved as `.sqlplan` and viewed in SSMS. |
+| **Estimated vs. actual plan** | An *estimated* plan (plan cache, Query Store) has SQL Server's guesses only. An *actual* plan was captured while the query ran and adds the real row counts and times. |
+| **Execution plan** | The steps SQL Server chose to run a query: which indexes, joins and order. SqlVitals draws it graphically ([Execution Plans](Execution-Plans)); it can also be saved as `.sqlplan` for SSMS. |
 | **Extended Events (XE)** | SQL Server's lightweight tracing system, used by SP Trace |
 | **Fragmentation** | How out of order an index's pages are. High fragmentation on large indexes can slow scans. |
 | **FULLSCAN** | Updating statistics by reading every row: most accurate, most expensive |

@@ -92,11 +92,16 @@ Five tabs, each looking for a different plan problem:
 
 ## Execution plans
 
-**View Plan** (Resource Queries, SP Trace) and the **Now / Before** buttons (Query Regressions) open the **Query Execution Plan** window:
+**View Plan** (Resource Queries, SP Trace) and the **Now / Before** buttons (Query Regressions) open the **Query Execution Plan** window. It draws the plan **graphically, like SSMS**:
 
-- The query text and the plan XML.
-- **Copy XML**, or **Save as .sqlplan**. Open the saved file in SSMS or Azure Data Studio to see the graphical plan.
-- *"plan not available in cache"* means SQL Server has already evicted the plan.
+- One diagram per statement, with its cost relative to the batch and any **missing-index** suggestion.
+- Each operator's icon, object and **cost %**. Operators at 25 % or more are highlighted, arrows get thicker with the row count, and badges flag warnings (spills, missing statistics, implicit conversions…) and parallelism.
+- In actual plans, elapsed time and actual vs. estimated rows, with estimates **10× off** in red.
+- Hover for details, click an operator for **every property**, **Find**, zoom, pan, and **Export diagram as PNG**.
+- The **XML** tab has the raw plan: **Copy XML**, or **Save as .sqlplan** for SSMS or Azure Data Studio.
+- *"No execution plan available"* means SQL Server has already evicted the plan.
+
+See [Execution Plans](Execution-Plans) for how to read the diagram.
 
 ---
 

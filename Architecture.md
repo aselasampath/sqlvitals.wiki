@@ -14,7 +14,7 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 │      │ RepositoryFactory            │ RefreshAsync()                                               │
 │      ▼                              ▼                                                              │
 │  MonitoringManager ──► MonitoringSession (one per connection) ──► health dot, alerts               │
-│                                │                                                                   │
+│                                │                                  └─► TrayIcon: Windows notification │
 │  ExportService                 │ samples                                                           │
 └────────────────────────────────┼───────────────────────────────────────────────────────────────────┘
                                  │ project reference (no HTTP)
@@ -23,7 +23,8 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 │                 QueryRegressionRepository  ── all derive from BaseRepository (Q / QFirst / Exec)   │
 │  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds                                     │
 │  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
-│  Alerts/        AlertTracker, Alert, AlertSettings                                                  │
+│  Alerts/        AlertTracker, Alert, AlertSettings, AlertNotification                               │
+│  ExecutionPlans/ ShowplanParser → ExecutionPlan, PlanTreeLayout                                     │
 │  Regressions/   RegressionWindows, QueryRegressionDetector                                          │
 │  Scripting/     CREATE / DROP / ALTER INDEX / UPDATE STATISTICS generators                          │
 │  Filtering/  Export/  Models/  Errors/      Controllers/ + ApiHost (optional REST, unused)           │
@@ -39,7 +40,7 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 
 | Project | Framework | Role |
 |---|---|---|
-| `SqlVitals.Desktop` | `net8.0-windows` (WPF) | The app users run. Its `<Version>` is the release number. |
+| `SqlVitals.Desktop` | `net8.0-windows` (WPF; WinForms only for `NotifyIcon`) | The app users run. Its `<Version>` is the release number, and the title bar shows it. |
 | `SqlVitals.Engine` | `net8.0` (`Microsoft.NET.Sdk.Web`) | Models, repositories, history, regressions, scripting, filtering, export; optional REST host |
 | `SqlVitals.Engine.Tests` | `net8.0` | xUnit tests for Engine |
 | `SqlVitals.Installer` | `net472` (WPF) | The Setup wizard. .NET Framework so it runs on a clean Windows. |
@@ -88,11 +89,21 @@ MonitoringManager ─ one MonitoringSession per connection with "Monitor in back
 
 `AlertTracker` (one per monitored connection, owned by its `MonitoringSession`) keeps, per indicator, how many samples in a row were past a threshold, critical, or back to normal. An alert starts, escalates to critical or ends when a run reaches the count set in Settings (3 by default). Needing a run to end is the hysteresis that stops a value hovering around a threshold from raising repeated alerts. Pausing or disposing the session ends active alerts as *Monitoring stopped*. Changes go to the history as `AlertRecord`s, stored by alert id, and `HistoryWriter.EndAlertsLeftOpen()` runs at startup for alerts a killed run never ended. See [Alerts](Alerts#under-the-hood).
 
-### 5. Reading history
+`MainWindow` also turns each alert that starts or escalates into a Windows notification (`AlertNotification` → `TrayIcon`), unless its connection is muted. See [Notifications and Tray](Notifications-and-Tray#under-the-hood).
+
+### 5. App lifetime: the notification area and a single instance
+
+`App.OnStartup` makes SqlVitals **single-instance** per Windows session (named mutex; a second copy signals the first to show its window and exits), then opens `MainWindow`. `ShutdownMode` is `OnMainWindowClose`. By default, minimizing or closing `MainWindow` only **hides** it to the notification area (`TrayIcon`). Monitoring carries on, because `MonitoringManager` lives as long as the window object, not its visibility. A real exit (tray **Exit**, or Windows `SessionEnding`) sets `App.IsExiting`, and `OnClosing` then runs the usual shutdown: dispose the tray icon, stop monitoring (ending active alerts), drop an SP Trace session.
+
+### 6. Execution plans
+
+`QueryExecutionPlanWindow(queryText, planXml)` → `ShowplanParser.Parse` (Engine, pure) → `ExecutionPlan` → `PlanTreeLayout` → `Controls/ExecutionPlanView` draws it. Opened by Resource Queries, SP Trace and Query Regressions. See [Execution Plans](Execution-Plans#under-the-hood).
+
+### 7. Reading history
 
 `ConnectionHistory` (Desktop) → `HistoryReader` (Engine) opens its own short-lived read-only SQLite connection on a background thread, buckets the range to ≤ 600 points (`HistoryRange`), marks gaps (`HistoryGaps`), and for baselines shifts the window by 7 days of wall-clock time (`HistoryBaseline`, `BaselineTracker`). See [Monitoring History Database](Monitoring-History-Database).
 
-### 6. Query regressions
+### 8. Query regressions
 
 `QueryRegressionsPage` → `RegressionWindows` (recent + baseline periods) → `QueryRegressionRepository` (Query Store) **or** `HistoryReader` (`query_deltas`) → per-plan stats → `QueryRegressionDetector` with `RegressionCriteria` → rows ordered by extra time. See [Query Regressions](Query-Regressions#under-the-hood).
 
@@ -160,7 +171,7 @@ bool isAzureSqlDb = Convert.ToInt32(edition.Edition) == 5;
 - Use **brush keys**, never hex: `BgDeep`, `BgCard`, `BgSidebar`, `Accent`, `AccentLight`, `TextPrimary`, `TextMuted`, `Border`, `Success`, `Warning`, `Danger`.
 - Style keys: `NavButton`, `NavButtonActive`, `SectionHeader`, `KpiCard`, `KpiValue`, `KpiLabel`, `RefreshButton`, `SecondaryButton`. `DataGrid` has an implicit style.
 - Chart colours come from `Helpers/ChartTheme` (e.g. `ChartTheme.MutedAxisColor`, `ChartTheme.GridColor`) so charts follow the theme.
-- Shared building blocks: `Controls/GridFilterBox`, `TimeRangePicker`, `HealthThresholdsEditor`, `ProcessMapControl`; `Windows/SqlScriptWindow`, `QueryExecutionPlanWindow`; `Helpers/DataGridExport` (right-click menu), `DataGridRefresh` (keep sort and filter), `BaselineSeries`, `ClipboardHelper`.
+- Shared building blocks: `Controls/GridFilterBox`, `TimeRangePicker`, `HealthThresholdsEditor`, `ProcessMapControl`, `ExecutionPlanView`; `Windows/SqlScriptWindow`, `QueryExecutionPlanWindow`; `Services/TrayIcon`; `Helpers/PlanOperatorIcons`, `DataGridExport` (right-click menu), `DataGridRefresh` (keep sort and filter), `BaselineSeries`, `ClipboardHelper`.
 
 ## Tech stack
 
