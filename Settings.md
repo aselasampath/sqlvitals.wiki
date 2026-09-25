@@ -9,7 +9,7 @@
 | [Connection Settings](#connection-settings) | Saved servers and how to reach them | [Connections](Connections) |
 | [Command Timeout](#command-timeout) | How long a query may run | below |
 | [Monitoring History](#monitoring-history) | Snapshot interval, retention, clearing | below |
-| [Health Thresholds](#health-thresholds) | When the health dot turns 🟠 or 🔴 | [Health Dot](Health-Dot-and-Background-Monitoring) |
+| [Health Thresholds](#health-thresholds) | When the health dot turns 🟠 or 🔴, and so what lowers the health score | [Health Dot](Health-Dot-and-Background-Monitoring) |
 | [Alerts](#alerts) | How long a breach lasts before it's recorded as an alert; which connections raise Windows notifications | [Alerts](Alerts), [Notifications and Tray](Notifications-and-Tray) |
 | [Notification Area](#notification-area) | Whether minimizing or closing the window keeps SqlVitals running | [Notifications and Tray](Notifications-and-Tray) |
 | [Appearance](#appearance) | Light or dark theme | below |

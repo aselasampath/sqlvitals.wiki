@@ -26,6 +26,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Fragmentation** | How out of order an index's pages are. High fragmentation on large indexes can slow scans. |
 | **FULLSCAN** | Updating statistics by reading every row: most accurate, most expensive |
 | **Health dot** | The coloured indicator per connection in the sidebar |
+| **Health score** | A 0–100 number per connection: 100 minus the points lost by health checks past their thresholds. See [Health score](Health-Dot-and-Background-Monitoring#health-score). |
 | **Implicit conversion** | See *CONVERT_IMPLICIT* |
 | **Key / RID lookup** | After an index seek, fetching the rest of the row from the clustered index (key) or heap (RID). Expensive when repeated many times. |
 | **Latch** | A short internal lock on a memory structure. `PAGELATCH` = in-memory page; `PAGEIOLATCH` = page being read from disk. |

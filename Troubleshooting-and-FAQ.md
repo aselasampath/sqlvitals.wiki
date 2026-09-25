@@ -18,6 +18,15 @@ Your login lacks `VIEW SERVER STATE` (or `VIEW DATABASE STATE` on Azure SQL Data
 **My Entra MFA connection's health dot stays ◯.**
 MFA connections start background monitoring only after you've switched to them once in the session, so you never get unexpected sign-in windows. Select it once after starting the app.
 
+**A server's health score is 0.**
+The last collection failed: the server can't be reached, the login failed or a permission is missing. Click the score to see the error. SqlVitals keeps retrying, less and less often (up to every 5 minutes).
+
+**The score is 80 but shows red.**
+The colour is the health dot's: one check is past its critical threshold. A single critical check costs 12 to 20 points, so the number can stay high. Click the score to see which. See [Health score](Health-Dot-and-Background-Monitoring#health-score).
+
+**CPU showed 0 % on Azure SQL Database.**
+Before 0.36.0 CPU was read from records Azure SQL Database doesn't have. From 0.36.0 it's the portal's *CPU percentage* (`sys.dm_db_resource_stats`), per 15 seconds, so it can jump between 0 and a high figure where the portal's one-minute average looks smoother.
+
 ## Alerts
 
 **The Alerts page has no alerts, but the health dot went 🟠.**

@@ -84,7 +84,7 @@ Press **↻ Refresh** for a new snapshot.
 
 ### Under the hood
 
-- **Live Metrics** reads `sys.dm_os_performance_counters` and `sys.dm_os_ring_buffers` in one lightweight query per interval. Rates such as batch requests/sec are computed from the difference between two samples, so the first sample after a start has nothing to compare with.
+- **Live Metrics** reads `sys.dm_os_performance_counters` and `sys.dm_os_ring_buffers` in one lightweight query per interval. On Azure SQL Database, CPU comes from `sys.dm_db_resource_stats` instead (the portal's *CPU percentage*, a share of the service tier's limit, per 15 seconds), so it can jump between 0 and a high figure where the portal's one-minute average looks smoother. Rates such as batch requests/sec are computed from the difference between two samples, so the first sample after a start has nothing to compare with.
 - The collector belongs to the connection (`MonitoringSession`), not to the page. Leaving the page doesn't stop it. The page keeps the last 60 samples in memory, and every sample is also written to the [history database](Monitoring-History-Database) (table `metric_samples`).
 - **Active Waits** reads `sys.dm_exec_requests` joined to `sys.dm_exec_sessions` and `sys.dm_exec_sql_text`, user sessions only, excluding SqlVitals' own session. Query text is cut to 500 characters.
 - **Processes** uses `GetProcessesAsync` and draws with `Controls/ProcessMapControl`.

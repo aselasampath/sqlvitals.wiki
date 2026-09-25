@@ -13,7 +13,7 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 │      │                              │                                                              │
 │      │ RepositoryFactory            │ RefreshAsync()                                               │
 │      ▼                              ▼                                                              │
-│  MonitoringManager ──► MonitoringSession (one per connection) ──► health dot, alerts               │
+│  MonitoringManager ──► MonitoringSession (one per connection) ──► health dot and score, alerts     │
 │                                │                                  └─► TrayIcon: Windows notification │
 │  ExportService                 │ samples                                                           │
 └────────────────────────────────┼───────────────────────────────────────────────────────────────────┘
@@ -21,7 +21,7 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 ┌────────────────────────────────▼──────────────── SqlVitals.Engine (net8.0 library) ───────────────┐
 │  Repositories/  WaitStatsRepository, SpTrace-, TempDb-, PlanCacheHealth-, History-,                │
 │                 QueryRegressionRepository  ── all derive from BaseRepository (Q / QFirst / Exec)   │
-│  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds                                     │
+│  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds, HealthScore                       │
 │  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
 │  Alerts/        AlertTracker, Alert, AlertSettings, AlertNotification                               │
 │  ExecutionPlans/ ShowplanParser → ExecutionPlan, PlanTreeLayout                                     │
@@ -67,13 +67,14 @@ public interface IRefreshable
 
 `ConnectionSettingsService` loads saved connections (DPAPI) → `RepositoryFactory.Create(connection, commandTimeout)` layers the connection string and timeout over `appsettings.json` → `MainWindow` swaps `Repo` and reopens the current page. In-flight loads for the previous connection are discarded, so stale data never appears under the new name. A **fingerprint** of connection plus timeout decides whether a repository must be rebuilt.
 
-### 3. Background monitoring and the health dot
+### 3. Background monitoring, the health dot and the health score
 
 ```text
 MonitoringManager ─ one MonitoringSession per connection with "Monitor in background"
    └─ every interval: repo → LiveMetricSample.From(previous, current)  (counters + ring buffer + requests)
          ├─► HealthRules.Grade(sample, thresholds) → one reading per indicator
          │     ├─► HealthRules.Summarize → (level, reasons) → 🟢 🟠 🔴 dot + tooltip
+         │     ├─► HealthScore.From(readings) → 0–100 score + checks → selector, Live Metrics, breakdown popup
          │     └─► AlertTracker.Evaluate → alert started / escalated / worsened / ended
          │           └─► HistoryRecorder.RecordAlerts → alerts table;  MonitoringManager.AlertsChanged → Alerts page, sidebar count
          ├─► last 60 samples in memory (for the Live Metrics charts)
@@ -83,7 +84,7 @@ MonitoringManager ─ one MonitoringSession per connection with "Monitor in back
                      └─► HistoryWriter (bounded queue, one thread) → HistoryStore (SQLite)
 ```
 
-`HealthRules.Evaluate` returns the worst level any indicator reached and one reason per indicator past its threshold. Page life expectancy and TempDB are skipped when the counter reads 0 (not reported, e.g. Azure SQL Database). Blocking is checked only when a session is blocked. Unreachable servers back off exponentially: `HealthRules.NextDelay` doubles the delay per consecutive failure, capped at 5 minutes. MFA connections, and SQL logins without a saved password, start only after the user has switched to them once.
+`HealthRules.Evaluate` returns the worst level any indicator reached and one reason per indicator past its threshold. Page life expectancy and TempDB are skipped when the counter reads 0 (not reported, e.g. Azure SQL Database). Blocking is checked only when a session is blocked. `HealthScore` weights each indicator (CPU, blocking and log space 20, page life expectancy 16, memory grants and TempDB 12); a warning costs half the weight, critical all of it, and a failed collection is `HealthScore.Unavailable` (0). See [Health score](Health-Dot-and-Background-Monitoring#health-score). Unreachable servers back off exponentially: `HealthRules.NextDelay` doubles the delay per consecutive failure, capped at 5 minutes. MFA connections, and SQL logins without a saved password, start only after the user has switched to them once.
 
 ### 4. Alerts
 
@@ -151,7 +152,7 @@ There are **no `.sql` files**. Each query is a C# raw string literal (`"""…"""
 | Plans | `sys.dm_exec_query_stats`, `sys.dm_exec_cached_plans`, `sys.dm_exec_query_plan`, `sys.dm_exec_query_profiles`, `sys.plan_guides` |
 | Statistics | `sys.stats`, `sys.dm_db_stats_properties` |
 | Storage / config | `sys.database_files`, `sys.master_files`, `sys.configurations`, `sys.database_scoped_configurations` |
-| Live metrics / Perfmon / health | `sys.dm_os_performance_counters`, `sys.dm_os_ring_buffers`, `sys.dm_exec_requests` |
+| Live metrics / Perfmon / health | `sys.dm_os_performance_counters`, `sys.dm_os_ring_buffers` (`sys.dm_db_resource_stats` on Azure SQL Database), `sys.dm_exec_requests` |
 | SP Trace | `sys.dm_xe_*` (Extended Events) or `sys.dm_exec_procedure_stats` |
 
 ### Azure SQL Database branching
@@ -171,7 +172,7 @@ bool isAzureSqlDb = Convert.ToInt32(edition.Edition) == 5;
 - Use **brush keys**, never hex: `BgDeep`, `BgCard`, `BgSidebar`, `Accent`, `AccentLight`, `TextPrimary`, `TextMuted`, `Border`, `Success`, `Warning`, `Danger`.
 - Style keys: `NavButton`, `NavButtonActive`, `SectionHeader`, `KpiCard`, `KpiValue`, `KpiLabel`, `RefreshButton`, `SecondaryButton`. `DataGrid` has an implicit style.
 - Chart colours come from `Helpers/ChartTheme` (e.g. `ChartTheme.MutedAxisColor`, `ChartTheme.GridColor`) so charts follow the theme.
-- Shared building blocks: `Controls/GridFilterBox`, `TimeRangePicker`, `HealthThresholdsEditor`, `ProcessMapControl`, `ExecutionPlanView`; `Windows/SqlScriptWindow`, `QueryExecutionPlanWindow`; `Services/TrayIcon`; `Helpers/PlanOperatorIcons`, `DataGridExport` (right-click menu), `DataGridRefresh` (keep sort and filter), `BaselineSeries`, `ClipboardHelper`.
+- Shared building blocks: `Controls/GridFilterBox`, `TimeRangePicker`, `HealthThresholdsEditor`, `HealthScoreBreakdown`, `ProcessMapControl`, `ExecutionPlanView`; `Windows/SqlScriptWindow`, `QueryExecutionPlanWindow`; `Services/TrayIcon`; `Helpers/HealthBrushes` (health colours), `PlanOperatorIcons`, `DataGridExport` (right-click menu), `DataGridRefresh` (keep sort and filter), `BaselineSeries`, `ClipboardHelper`.
 
 ## Tech stack
 

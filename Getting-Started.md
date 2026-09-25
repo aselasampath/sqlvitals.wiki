@@ -38,6 +38,7 @@ SqlVitals checks the connection before saving it. If the check fails, it tells y
 |---|---|
 | **Active connection** | Which server every screen is looking at. Switch here at any time; no restart needed. |
 | **Health dot** | 🟢 healthy, 🟠 warning, 🔴 critical or unreachable, ◯ not monitored. Hover it to see why. See [Health Dot](Health-Dot-and-Background-Monitoring). |
+| **Health score** | The number beside the dot: 100 is healthy, lower needs attention, 0 is unreachable. Click it to see which checks lowered it. See [Health score](Health-Dot-and-Background-Monitoring#health-score). |
 | **Sidebar buttons** | One per screen. The screens are grouped by topic in the [feature map](Home#feature-map). |
 | **↻ Refresh** | Reloads the current screen. Most screens load once when you open them and again when you press Refresh. |
 | **Status bar** | Shows what's loading, and errors. If a screen's automatic refresh fails, the error appears here instead of a pop-up. |
@@ -53,7 +54,7 @@ A good first tour, in order:
 
 ## 4. Add your other servers
 
-Repeat step 1 for each server you look after. Each connection with **Monitor in background** ticked (the default) keeps collecting while you look at another one. That keeps its health dot current and fills its history. See [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring).
+Repeat step 1 for each server you look after. Each connection with **Monitor in background** ticked (the default) keeps collecting while you look at another one. That keeps its health dot and score current and fills its history. See [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring).
 
 ## Tips
 
