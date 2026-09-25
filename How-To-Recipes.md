@@ -5,6 +5,7 @@ Step-by-step guides for common situations. You don't need to know which screen t
 - [The server is slow right now](#the-server-is-slow-right-now)
 - [Users say the application is hanging](#users-say-the-application-is-hanging)
 - [Users get deadlock errors (1205)](#users-get-deadlock-errors-1205)
+- [A scheduled job failed or is taking too long](#a-scheduled-job-failed-or-is-taking-too-long)
 - [Something happened overnight](#something-happened-overnight)
 - [A query got slower after a release](#a-query-got-slower-after-a-release)
 - [Is today normal?](#is-today-normal)
@@ -52,6 +53,17 @@ This is usually **blocking**.
 4. Select each participant to read its statement and input buffer, and note the **Application** and **Host**.
 5. **Save as .xdl…** and open it in SSMS for the graph, or attach it to the ticket for the application team.
 6. See [Deadlocks → Reading it](Deadlocks#reading-it) for the usual fixes: the same lock order in both code paths, a supporting index, shorter transactions.
+
+## A scheduled job failed or is taking too long
+
+*The nightly backup, index maintenance or ETL load didn't finish, or is still running.*
+
+1. Open **🕒 Agent Jobs**. Jobs **running long** (amber) and **failed** (red) are at the top; *Show → Needs attention* hides the rest.
+2. If there's an amber line saying **SQL Server Agent isn't running**, that's the problem: no job starts until it's started again.
+3. For a **failed** job, select it. The newest run's message names the **failing step and its error**; select the step for its full message.
+4. For a job **running long**, compare **Duration** with **Average**. Then open **🔗 Processes**: its session (program *SQLAgent - TSQL JobStep*) may be blocked by another.
+5. **Failed runs** like *5 of 30* means it fails often, not just today. Read the older failed runs' messages too.
+6. See [Agent Jobs → Reading it](Agent-Jobs#reading-it) for the usual causes: a dropped owner login, a full backup disk, blocking.
 
 ## Something happened overnight
 

@@ -9,6 +9,7 @@
 **Monitoring**
 - [Live Monitoring](Live-Monitoring)
 - [Deadlocks](Deadlocks)
+- [Agent Jobs](Agent-Jobs)
 - [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring)
 - [Alerts](Alerts)
 - [Notifications and Tray](Notifications-and-Tray)

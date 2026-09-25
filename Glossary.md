@@ -37,6 +37,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Memory clerk** | A consumer of SQL Server memory, e.g. the buffer pool or plan cache |
 | **Memory grant** | Workspace memory a query reserves for sorts and hashes before running. **Pending** = waiting for one. |
 | **Missing index** | An index the optimizer noted would have helped a query |
+| **msdb** | The system database where SQL Server Agent keeps its jobs, schedules and job history. The [Agent Jobs](Agent-Jobs) page reads it. |
 | **NOLOCK / READ UNCOMMITTED** | Reading without waiting for locks. SqlVitals reads diagnostic views this way so it never gets blocked itself. |
 | **Page life expectancy (PLE)** | Seconds a data page is expected to stay in memory. Low or quickly falling = memory pressure. |
 | **Parameter sniffing** | A plan compiled for one parameter value, reused for very different values |
@@ -50,6 +51,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Resource wait** | The part of a wait spent waiting for the resource itself (disk, lock, memory) |
 | **Signal wait** | The part of a wait spent waiting for a CPU after the resource became available. A high share means CPU pressure. |
 | **SPID / session ID** | The number identifying a connection on the server |
+| **SQL Server Agent** | The Windows service that runs scheduled **jobs** (backups, maintenance, ETL), each made of one or more **steps**. Not in Express or Azure SQL Database. See [Agent Jobs](Agent-Jobs). |
 | **SSMS** | SQL Server Management Studio, Microsoft's free management tool |
 | **Statistics** | Data-distribution summaries the optimizer uses to estimate row counts. **Stale** = many changes since the last update. |
 | **system_health** | An Extended Events session every SQL Server runs from the start. Among other things it records every deadlock, which is where the [Deadlocks](Deadlocks) page reads them. |

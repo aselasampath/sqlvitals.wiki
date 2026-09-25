@@ -19,6 +19,7 @@
 | **Screens** (Index Health, Query Store, Plan Cache, …) | A user opens the screen or presses Refresh | On demand | **Active connection only** |
 | **Query Regressions** | On demand | On demand | Query Store runtime stats, up to ~8 days; timeout raised to 2 min |
 | **Processes** (blocking chains) | The Processes page is open with auto-refresh on, or the *Process Map* chart is shown on Live Metrics | The page's interval (5 s to 2 min); Live Metrics' interval for the *Process Map* | `sys.dm_exec_sessions`, `sys.dm_exec_requests`, `sys.dm_exec_connections`, `sys.dm_exec_sql_text`; **active connection only** |
+| **Agent Jobs** | A user opens the page or presses Refresh; every 30 s while *Every 30 s* is ticked and the page is open | On demand | `msdb` job tables (`sysjobs`, `sysjobhistory`, `sysjobactivity`, `sysjobschedules`, …) and `sys.dm_server_services`; one job's history when it's selected; **active connection only** |
 | **Deadlocks** | A user opens the page or presses Refresh | On demand, no timer | Reads the existing **system_health** session: its `.xel` files through `sys.fn_xe_file_target_read_file`, filtered to `xml_deadlock_report` on the server, or its ring buffer. Creates nothing; timeout raised to 2 min |
 | **SP Trace** | A user presses Start | Poll interval chosen by the user | Extended Events session, or `sys.dm_exec_procedure_stats` |
 
@@ -51,6 +52,7 @@ The most expensive reads, worth knowing on very large servers:
 | Every screen except SP Trace per-call mode | `VIEW SERVER STATE` | `VIEW DATABASE STATE` |
 | SP Trace, DMV fallback mode | `VIEW SERVER STATE` | `VIEW DATABASE STATE` |
 | SP Trace, Extended Events mode | `VIEW SERVER STATE` **+** `ALTER ANY EVENT SESSION` | `VIEW DATABASE STATE` **+** `ALTER ANY DATABASE EVENT SESSION` |
+| Agent Jobs | `SELECT` on msdb's job tables (sysadmin has it) | ➖ no SQL Server Agent |
 
 ```sql
 -- Minimum: every screen (SP Trace in fallback mode)
@@ -65,6 +67,24 @@ GRANT ALTER ANY DATABASE EVENT SESSION TO [sqlvitals_user];    -- Azure SQL Data
 > ⚠️ `ALTER ANY EVENT SESSION` lets the login create, alter, start, stop and drop **any** event session on the server, not only SqlVitals'. Withhold it if that's too broad. SP Trace then falls back to per-procedure aggregates automatically.
 
 On SQL Server 2022 and later, `VIEW SERVER STATE` includes the finer-grained `VIEW SERVER PERFORMANCE STATE`, which is what the [Deadlocks](Deadlocks) page needs to read system_health; granting that one alone is enough for it.
+
+### SQL Agent jobs
+
+The [Agent Jobs](Agent-Jobs) page reads SQL Server Agent's tables in `msdb`. Members of **sysadmin** can already; for another login, give it a user in msdb and read access to those tables:
+
+```sql
+USE msdb;
+CREATE USER [sqlvitals_login] FOR LOGIN [sqlvitals_login];   -- skip if it already has one
+GRANT SELECT ON dbo.sysjobs         TO [sqlvitals_login];
+GRANT SELECT ON dbo.sysjobhistory   TO [sqlvitals_login];
+GRANT SELECT ON dbo.sysjobactivity  TO [sqlvitals_login];
+GRANT SELECT ON dbo.syssessions     TO [sqlvitals_login];
+GRANT SELECT ON dbo.sysjobschedules TO [sqlvitals_login];
+GRANT SELECT ON dbo.sysschedules    TO [sqlvitals_login];
+GRANT SELECT ON dbo.syscategories   TO [sqlvitals_login];
+```
+
+This is read-only: the login can't start, stop or change a job. With `VIEW SERVER STATE` as well, the page can also tell whether the Agent service is running (`sys.dm_server_services`).
 
 Some screens read database-scoped views (Index Health, Stale Stats, Query Store, DB Storage → Top Tables) for the **connection's database**. The login needs to be able to connect to that database.
 
@@ -89,6 +109,7 @@ SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DATABASE STATE')          
 | Query Store / Query Regressions (Query Store source) | 2016+ | ✅ | ✅ |
 | SP Trace | Server-scoped XE session | Server-scoped | Database-scoped (`ON DATABASE`) |
 | Deadlocks (system_health) | ✅ | ✅ | ➖ not available (no system_health) |
+| Agent Jobs (SQL Server Agent) | ✅ (not Express, which has no Agent) | ✅ | ➖ not available (no Agent; the button is disabled) |
 | Index `ONLINE = ON` in scripts | Enterprise / Developer | ✅ | ✅ |
 
 The edition is detected at runtime with `SERVERPROPERTY('EngineEdition')` (5 = Azure SQL Database, 8 = Managed Instance), and queries switch automatically.

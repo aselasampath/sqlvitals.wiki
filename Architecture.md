@@ -20,9 +20,10 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
                                  │ project reference (no HTTP)
 ┌────────────────────────────────▼──────────────── SqlVitals.Engine (net8.0 library) ───────────────┐
 │  Repositories/  WaitStatsRepository, SpTrace-, TempDb-, PlanCacheHealth-, History-,                │
-│                 QueryRegression-, Deadlock- ── all derive from BaseRepository (Q / QFirst / Exec)  │
+│                 QueryRegression-, Deadlock-, AgentJob- ── all derive from BaseRepository (Q, …)    │
 │  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds, HealthScore, BlockingChains       │
 │  Deadlocks/     DeadlockReportParser → DeadlockReport, DeadlockPatterns                            │
+│  AgentJobs/     AgentJob, AgentJobHistory (runs and steps), MsdbTime                               │
 │  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
 │  Alerts/        AlertTracker, Alert, AlertSettings, AlertNotification                               │
 │  ExecutionPlans/ ShowplanParser → ExecutionPlan, PlanTreeLayout                                     │
@@ -113,6 +114,10 @@ MonitoringManager ─ one MonitoringSession per connection with "Monitor in back
 
 `DeadlocksPage` → `DeadlockRepository` (system_health's event files through `sys.fn_xe_file_target_read_file`, filtered to `xml_deadlock_report`; its ring buffer when the files can't be read) → `DeadlockReportParser` (Engine, pure) → `DeadlockReport`s, newest first → `DeadlockPatterns.Group` for the *Seen* count and the Recurring tab. The `.xdl` is the report's `<deadlock>` element. See [Deadlocks](Deadlocks#under-the-hood).
 
+### 10. SQL Agent jobs
+
+`AgentJobsPage` → `AgentJobRepository` (edition check, Agent's state, then one row per job from `msdb`: newest step-0 outcome, run counts and average successful duration, the current Agent session's `sysjobactivity`, the earliest enabled schedule) → `AgentJob.From` (Engine, pure: status, running long, next run) → sorted with running long and failed first. Selecting a job reads its `sysjobhistory` rows → `AgentJobHistory.GroupRuns` → runs with their steps. `MainWindow` disables the button on Azure SQL Database, as it does TempDB. See [Agent Jobs](Agent-Jobs#under-the-hood).
+
 ## Data access conventions
 
 ### BaseRepository wrappers
@@ -152,6 +157,7 @@ There are **no `.sql` files**. Each query is a C# raw string literal (`"""…"""
 | Waits | `sys.dm_os_wait_stats`; live: `sys.dm_exec_requests`, `sys.dm_exec_sessions` |
 | Processes (blocking chains) | `sys.dm_exec_sessions`, `sys.dm_exec_requests` (`blocking_session_id`), `sys.dm_exec_connections` (`most_recent_sql_handle`), `sys.dm_exec_sql_text`; chains built by `Engine/Monitoring/BlockingChains` |
 | Deadlocks | `sys.dm_xe_sessions`, `sys.dm_xe_session_targets` (system_health), `sys.fn_xe_file_target_read_file`; parsed by `Engine/Deadlocks/DeadlockReportParser` |
+| Agent Jobs | `msdb.dbo.sysjobs`, `sysjobhistory`, `sysjobactivity`, `syssessions`, `sysjobschedules`, `sysschedules`, `syscategories`; `sys.dm_server_services`, `sys.configurations` (`Agent XPs`); worked out by `Engine/AgentJobs` |
 | TempDB | `sys.dm_db_session_space_usage`, `sys.master_files` |
 | Memory | `sys.dm_exec_query_memory_grants`, `sys.dm_os_memory_clerks`, `sys.dm_os_sys_memory`, `sys.dm_os_process_memory` |
 | Query Store / regressions | `sys.query_store_*` |
