@@ -13,7 +13,7 @@ SqlVitals installs with one guided setup file. You don't need .NET, admin rights
 
 ## Install
 
-1. Download `SqlVitals-Setup-<version>.exe` from the [Releases page](https://github.com/aselasampath/sqlvitals/releases). A `.sha256` file next to it lets you check that the download is intact.
+1. Open the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest) and, under **Assets**, download `SqlVitals-Setup-<version>.exe`. The release notes list its SHA-256, and a `.sha256` file next to it lets you [check that the download is intact](#check-the-download).
 2. Run it. The wizard goes through **Welcome → System check → Options → Review → Install → Finish**.
 3. **System check** confirms your Windows version, free disk space and write permission, and that SqlVitals isn't already running. If something fails, it tells you how to fix it and offers **Check again**.
 4. **Options**: by default SqlVitals installs for you only, in `%LocalAppData%\Programs\SqlVitals`, with Start menu and desktop shortcuts. No admin rights are needed. You can pick another folder. A folder outside your user profile, with admin rights, installs for all users.
@@ -23,18 +23,40 @@ On first launch the app opens **Settings** so you can add your first connection.
 
 > **If a step fails:** Setup offers **Retry** or **Cancel**. Cancel rolls everything back and restores your previous installation exactly.
 
-> **Windows SmartScreen:** if a build isn't code-signed, Windows may warn you before running it. Choose **More info → Run anyway** if you downloaded it from this repository.
+> **Windows SmartScreen:** Setup isn't code-signed yet, so Windows may warn you before running it. Choose **More info → Run anyway** if you downloaded it from this repository.
+
+### Check the download
+
+In PowerShell, in your Downloads folder:
+
+```powershell
+(Get-FileHash .\SqlVitals-Setup-<version>.exe -Algorithm SHA256).Hash
+```
+
+The result should match the SHA-256 in the release notes and in the `.sha256` file (ignore upper/lower case). If it doesn't, download it again.
+
+## Where installers come from
+
+Every installer is built by GitHub Actions from the repository's code, never on someone's PC:
+
+| Source | When it's built | Where to download it | Kept for |
+|---|---|---|---|
+| **Release** (recommended) | When a version is tagged, e.g. `v0.34.0` | [Releases](https://github.com/aselasampath/sqlvitals/releases) → the version → **Assets**. No GitHub account needed. | Always |
+| **Release run artifact** | Same build as the release | *Actions* → *Release – Build and publish SqlVitals Setup* → the run → **Artifacts** → `SqlVitals-Setup-<version>`. Needs a GitHub sign-in. | 90 days |
+| **Pull request** | Every push to a PR to `main` | See below | 14 days |
+
+If a release shows only *Source code* under **Assets** (as 0.34.0 does), its Setup is in that release's run artifacts.
 
 ## Get the latest version
 
-Releases are published from time to time and can lag behind the code. To get the newest features before a release:
+A release is published each time a version is tagged, and it can lag behind the code on `main`. To get the newest features before a release:
 
 - **From a pull request:** every PR to `main` builds an installer. Open the PR's *Checks* → the *Build Setup* run → **Artifacts** → `SqlVitals-Setup-<version>-pr<N>` (kept for 14 days).
 - **Build it yourself:** see [Building and Contributing](Building-and-Contributing#build-the-installer).
 
 ## Upgrade, repair or uninstall
 
-- **Upgrade:** run the newer Setup. It detects the existing install and offers **Upgrade**.
+- **Upgrade:** download the newer Setup from the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest) and run it. It detects the existing install and offers **Upgrade**.
 - **Repair:** *Windows Settings → Apps → SqlVitals → Modify*, or run Setup again and choose **Repair**.
 - **Uninstall:** *Windows Settings → Apps → SqlVitals → Uninstall*.
 

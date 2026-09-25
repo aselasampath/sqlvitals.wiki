@@ -1,6 +1,6 @@
 # Building and Contributing
 
-*For developers.* Build SqlVitals from source, run the tests, build the installer, and add a new screen.
+*For developers.* Build SqlVitals from source, run the tests, build the installer, release a new version, and add a new screen.
 
 ## Prerequisites
 
@@ -44,6 +44,7 @@ Start-Process "SqlVitals\Desktop\bin\Debug\net8.0-windows\SqlVitals.Desktop.exe"
 ```text
 SqlVitalsDashboard.slnx
 .github/workflows/pr-setup.yml   CI: tests + Setup build on every PR to main
+.github/workflows/release.yml    Release: tag vX.Y.Z → tests, Setup build, GitHub Release
 TODO/wait-stats-ui/              Parked React UI (not in the solution)
 SqlVitals/
   Desktop/          WPF app: Pages/, Controls/, Windows/, Helpers/, Services/, Styles/
@@ -81,12 +82,49 @@ The script publishes `SqlVitals.Desktop` **self-contained** for win-x64, writes 
 
 A new push cancels the build still running for the previous one. PR builds are unsigned, so Windows SmartScreen may ask to confirm (*More info → Run anyway*).
 
+## Release a new version
+
+Releases are built by `.github/workflows/release.yml` when a version tag is pushed. Nobody builds or uploads Setup by hand.
+
+1. **Bump the version** in a PR: `<Version>` in `SqlVitals/Desktop/SqlVitals.Desktop.csproj` (and the *Current version* line in the README). Merge it.
+2. **Tag the merge commit on `main` and push the tag:**
+
+   ```powershell
+   git switch main; git pull
+   git tag v0.34.0              # "v" + <Version>, exactly
+   git push origin v0.34.0
+   ```
+
+   > **Don't publish the release on GitHub's *Draft a new release* page.** A published release is immutable, so the workflow can't attach Setup to it. If you prefer the web page, create the tag there but click **Save draft**. The workflow then attaches Setup and publishes the draft for you.
+
+3. **Watch the run:** *Actions → Release – Build and publish SqlVitals Setup*, or `gh run watch`. It takes about as long as a PR build.
+
+What the workflow does:
+
+1. Checks that the tag is `v` + `<Version>`. If it isn't, it stops before building anything, so the tag, the Setup file name and the version in *Settings → Apps* always agree.
+2. Runs `Installer.Tests` and `Engine.Tests` (Release).
+3. Builds Setup with `Build-Installer.ps1`.
+4. Uploads `SqlVitals-Setup-<version>` (the `.exe` and `.sha256`) as a run artifact, kept for **90 days**.
+5. Creates the GitHub Release **as a draft**, titled *SqlVitals &lt;version&gt;*, with an install section (including the SHA-256) followed by notes generated from the PRs merged since the previous tag. It attaches the `.exe` and `.sha256` and checks that both arrived at full size.
+6. Publishes the release. A tag with a suffix, such as `v1.0.0-beta.1`, becomes a **pre-release**. Otherwise the release becomes *Latest*.
+
+**Why a draft first:** releases in this repository are **immutable**. Once a release is published, its files can't be changed and its tag can't be reused. If anything fails before publishing, the release stays a draft you can fix or delete, and the tag can be pushed again.
+
+| Problem | What to do |
+|---|---|
+| *Tag vX doesn't match &lt;Version&gt;* | Delete the tag (`git push origin :refs/tags/vX; git tag -d vX`), then either bump `<Version>` or tag the right number. |
+| Tests or the build failed | Fix on `main` in a PR, delete the tag as above, then tag the new merge commit. |
+| Failed after the draft was created (e.g. a network error) | Re-run the workflow (*Re-run all jobs*). The draft is reused: its files are uploaded again, checked, and it is published. If the problem is in the code, delete the draft on the Releases page and the tag, fix it, and tag again. |
+| The tag already has a published release (e.g. published from the GitHub web page) | The release can't be changed, so it has no Setup. The workflow says so in the run summary, and Setup is still in the run's **Artifacts** for 90 days. The tag of an immutable release can't be reused, so to put Setup on a release, bump `<Version>` (e.g. `0.34.0` → `0.34.1`) and push the new tag with `git`. |
+
+Releases are **unsigned** for now. Code signing and an in-app update check are tracked in [#49](https://github.com/aselasampath/sqlvitals/issues/49).
+
 ## Contribution workflow
 
 - Work is tracked in [issues](https://github.com/aselasampath/sqlvitals/issues). Branches are named `<issue>-<short-slug>`, e.g. `33-configure-health-thresholds-in-settings`.
 - Open a PR to `main`. CI must pass, and reviewers can download the PR's Setup from the run's artifacts.
 - Squash-merge titles follow `<Title> (#<issue>) (#<PR>)`.
-- Bump `<Version>` in `SqlVitals.Desktop.csproj` when a change ships a feature.
+- Bump `<Version>` in `SqlVitals.Desktop.csproj` when a change ships a feature. It reaches users when that version is tagged (see [Release a new version](#release-a-new-version)).
 - Update the README (and this wiki) when behaviour users see changes.
 - Put pure logic in **Engine** and cover it with tests. Script generators, `RowFilter`, `DelimitedText`, `QueryRegressionDetector`, `HistoryDetailTracker`, `SpTraceXmlParser` and `ProcedureStatsDelta` are all database-free and unit-tested. Keep the WPF layer thin.
 
