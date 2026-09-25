@@ -36,8 +36,8 @@ Step-by-step guides for common situations. You don't need to know which screen t
 This is usually **blocking**.
 
 1. Check the **health dot**. Hover it to see the *Blocking* value.
-2. Open **🔗 Processes**. Find the **Head Blocker** at the top of a chain.
-3. Click it. In **Session Details**, check `status`, `open_tran`, `program_name`, `host_name` and the query text.
+2. Open **🔗 Processes**. The line above the map lists each **head blocker** with how many sessions wait behind it. Click the largest one; tick **Blocking chains only** to hide everything else.
+3. In **Session Details**, check `status`, `open_tran`, `program_name`, `host_name` and the query text.
 4. **Sleeping with `open_tran` ≥ 1** = an application opened a transaction and didn't commit. Give the query text and program name to the application team.
 5. If it must be stopped now, a DBA can run `KILL <spid>` in SSMS. The transaction will roll back, which can take a while.
 

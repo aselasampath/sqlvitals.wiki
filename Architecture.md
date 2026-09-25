@@ -145,6 +145,7 @@ There are **no `.sql` files**. Each query is a C# raw string literal (`"""…"""
 | Feature | Key DMVs |
 |---|---|
 | Waits | `sys.dm_os_wait_stats`; live: `sys.dm_exec_requests`, `sys.dm_exec_sessions` |
+| Processes (blocking chains) | `sys.dm_exec_sessions`, `sys.dm_exec_requests` (`blocking_session_id`), `sys.dm_exec_connections` (`most_recent_sql_handle`), `sys.dm_exec_sql_text`; chains built by `Engine/Monitoring/BlockingChains` |
 | TempDB | `sys.dm_db_session_space_usage`, `sys.master_files` |
 | Memory | `sys.dm_exec_query_memory_grants`, `sys.dm_os_memory_clerks`, `sys.dm_os_sys_memory`, `sys.dm_os_process_memory` |
 | Query Store / regressions | `sys.query_store_*` |

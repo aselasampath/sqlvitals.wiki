@@ -8,7 +8,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Azure SQL Database** | Microsoft's managed, single-database SQL service. Some server-level views aren't available on it, and SqlVitals adapts automatically. |
 | **Azure SQL Managed Instance (MI)** | A managed, near-complete SQL Server in Azure. Behaves like on-premises for SqlVitals. |
 | **Baseline** | A reference period to compare against. On trend pages: the same time last week. On Query Regressions: *the 7 days before* or *the same time last week*. |
-| **Blocking** | One session waiting for a lock held by another. A **head blocker** is the session at the top of a chain. |
+| **Blocking** | One session waiting for a lock held by another. A **blocking chain** is a session and everything waiting behind it; the **head blocker** is the session at its root, blocking others and waiting on nothing. See [Processes](Live-Monitoring#processes-blocking-chains). |
 | **Buffer cache hit ratio** | % of page reads served from memory instead of disk. Should be close to 100 %. |
 | **Cardinality estimate** | The optimizer's guess of how many rows an operation returns. Bad guesses lead to bad plans. |
 | **Clustered index / heap** | A clustered index stores the table in key order. A heap is a table without one. |

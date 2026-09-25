@@ -4,7 +4,7 @@
 
 It answers questions like:
 
-- *Is the server healthy right now?* A coloured dot and a 0–100 health score per connection, a live dashboard and a blocking map.
+- *Is the server healthy right now?* A coloured dot and a 0–100 health score per connection, a live dashboard and live blocking chains with the head blocker named.
 - *Why is it slow?* Wait statistics, the busiest queries, blocked sessions, memory and TempDB pressure.
 - *What went wrong overnight, and when?* Alerts record every threshold breach with its start, end and worst value, and a Windows notification tells you when one starts, even with the window closed.
 - *Where does this query spend its time?* Graphical execution plans like SSMS, with costly operators, warnings and bad estimates highlighted.
@@ -12,7 +12,7 @@ It answers questions like:
 - *Did a query get slower?* Automatic detection of query regressions, with the before and after execution plans.
 - *What should I fix?* Ready-to-review scripts for missing indexes, unused indexes, fragmentation and stale statistics. SqlVitals never runs them for you.
 
-> This wiki describes SqlVitals **0.36.0** (the current code on `main`). Download the installer from the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest), under **Assets**. If the latest release is older than 0.36.0, some features described here aren't in it yet: the [health score](Health-Dot-and-Background-Monitoring#health-score) is new in 0.36.0; the graphical [execution plans](Execution-Plans) and [notifications and tray](Notifications-and-Tray) in 0.35.0. See [Installation](Installation#get-the-latest-version).
+> This wiki describes SqlVitals **0.37.0** (the current code on `main`). Download the installer from the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest), under **Assets**. If the latest release is older than 0.37.0, some features described here aren't in it yet: the [blocking chain viewer](Live-Monitoring#processes-blocking-chains) is new in 0.37.0; the [health score](Health-Dot-and-Background-Monitoring#health-score) is new in 0.36.0; the graphical [execution plans](Execution-Plans) and [notifications and tray](Notifications-and-Tray) in 0.35.0. See [Installation](Installation#get-the-latest-version).
 
 ---
 
@@ -34,7 +34,7 @@ New to terms like *wait type*, *page life expectancy* or *Query Store*? See the 
 
 | Area | Screens | What you get | Page |
 |---|---|---|---|
-| **Live health** | 💓 Live Metrics, 🔗 Processes, ⚡ Active Waits | Live charts, a visual blocking map, sessions waiting right now | [Live Monitoring](Live-Monitoring) |
+| **Live health** | 💓 Live Metrics, 🔗 Processes, ⚡ Active Waits | Live charts, blocking chains as trees with their head blockers, sessions waiting right now | [Live Monitoring](Live-Monitoring) |
 | **Connection health** | Sidebar health dot and score, score on 💓 Live Metrics | 🟢 / 🟠 / 🔴 and a 0–100 score per connection, on thresholds you set; click the score for the checks that lowered it | [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring) |
 | **Alerts** | 🔔 Alerts | A timeline of threshold breaches: when each started and ended, and its worst value | [Alerts](Alerts) |
 | **Background watching** | Notification-area icon, Windows notifications | A notification when an alert starts (click it to open the alert), muting per connection; minimizing or closing keeps monitoring running | [Notifications and Tray](Notifications-and-Tray) |
