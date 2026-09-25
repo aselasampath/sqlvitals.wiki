@@ -17,12 +17,14 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **CONVERT_IMPLICIT** | SQL Server converting one data type to another in a comparison. It can prevent index seeks. |
 | **Cost threshold for parallelism** | The estimated query cost above which SQL Server considers a parallel plan. The default of 5 is widely considered too low. |
 | **CXPACKET / CXCONSUMER** | Waits from parallel queries coordinating their threads |
+| **Deadlock** | Two or more sessions each holding a lock another needs, so none can go on. SQL Server rolls one back (the **victim**, error 1205) so the others can finish. See [Deadlocks](Deadlocks). |
+| **Deadlock graph (.xdl)** | A deadlock report saved as a file. SSMS opens it as a drawing of the processes and the locks they fought over. |
 | **Detail snapshot** | SqlVitals' periodic (5-minute default) save of waits per type, file I/O, top queries, memory and counters |
 | **DMV** | *Dynamic Management View*: SQL Server's built-in diagnostic views (`sys.dm_*`), which SqlVitals reads |
 | **DPAPI** | Windows' data-protection API. SqlVitals uses it to encrypt saved connections so only your Windows account can read them. |
 | **Estimated vs. actual plan** | An *estimated* plan (plan cache, Query Store) has SQL Server's guesses only. An *actual* plan was captured while the query ran and adds the real row counts and times. |
 | **Execution plan** | The steps SQL Server chose to run a query: which indexes, joins and order. SqlVitals draws it graphically ([Execution Plans](Execution-Plans)); it can also be saved as `.sqlplan` for SSMS. |
-| **Extended Events (XE)** | SQL Server's lightweight tracing system, used by SP Trace |
+| **Extended Events (XE)** | SQL Server's lightweight tracing system, used by SP Trace; the Deadlocks page reads the built-in *system_health* session |
 | **Fragmentation** | How out of order an index's pages are. High fragmentation on large indexes can slow scans. |
 | **FULLSCAN** | Updating statistics by reading every row: most accurate, most expensive |
 | **Health dot** | The coloured indicator per connection in the sidebar |
@@ -50,6 +52,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **SPID / session ID** | The number identifying a connection on the server |
 | **SSMS** | SQL Server Management Studio, Microsoft's free management tool |
 | **Statistics** | Data-distribution summaries the optimizer uses to estimate row counts. **Stale** = many changes since the last update. |
+| **system_health** | An Extended Events session every SQL Server runs from the start. Among other things it records every deadlock, which is where the [Deadlocks](Deadlocks) page reads them. |
 | **TempDB** | SQL Server's shared scratch database for temp tables, sorts, hashes and versioning |
 | **VIEW SERVER STATE** | The permission needed to read server-level DMVs. On Azure SQL Database the equivalent is `VIEW DATABASE STATE`. |
 | **Wait / wait type** | A reason a task couldn't continue, and how long it waited. See [Wait Statistics](Wait-Statistics). |

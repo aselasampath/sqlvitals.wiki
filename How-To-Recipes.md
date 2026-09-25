@@ -4,6 +4,7 @@ Step-by-step guides for common situations. You don't need to know which screen t
 
 - [The server is slow right now](#the-server-is-slow-right-now)
 - [Users say the application is hanging](#users-say-the-application-is-hanging)
+- [Users get deadlock errors (1205)](#users-get-deadlock-errors-1205)
 - [Something happened overnight](#something-happened-overnight)
 - [A query got slower after a release](#a-query-got-slower-after-a-release)
 - [Is today normal?](#is-today-normal)
@@ -40,6 +41,17 @@ This is usually **blocking**.
 3. In **Session Details**, check `status`, `open_tran`, `program_name`, `host_name` and the query text.
 4. **Sleeping with `open_tran` ≥ 1** = an application opened a transaction and didn't commit. Give the query text and program name to the application team.
 5. If it must be stopped now, a DBA can run `KILL <spid>` in SSMS. The transaction will roll back, which can take a while.
+
+## Users get deadlock errors (1205)
+
+*"Transaction … was deadlocked on lock resources with another process and has been chosen as the deadlock victim."*
+
+1. Open **💥 Deadlocks**. There's nothing to switch on first: SQL Server's system_health session has been recording them all along.
+2. Go to the **Recurring** tab. The top pattern is the one that happens most. Press **Open newest**.
+3. In **Participants**, compare **Waiting for** and **Holding**. Two sessions touching the same tables in opposite order is the classic case.
+4. Select each participant to read its statement and input buffer, and note the **Application** and **Host**.
+5. **Save as .xdl…** and open it in SSMS for the graph, or attach it to the ticket for the application team.
+6. See [Deadlocks → Reading it](Deadlocks#reading-it) for the usual fixes: the same lock order in both code paths, a supporting index, shorter transactions.
 
 ## Something happened overnight
 

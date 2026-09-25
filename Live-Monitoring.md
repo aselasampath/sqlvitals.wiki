@@ -69,7 +69,7 @@ Special cases:
 
 - **Blocked by a negative number.** The blocker isn't a session. `blocked_by` says which kind: `-2` an orphaned distributed transaction, `-3` a deferred recovery transaction, `-4` / `-5` a latch whose owner SQL Server can't identify. The session is shown as blocked with nothing above it.
 - **A session blocked by itself** (parallel queries on older builds report this) is not treated as blocking.
-- **A circle of sessions blocking each other** is a deadlock the deadlock monitor hasn't resolved yet, usually within seconds. It is drawn from its lowest SPID and not listed as a head blocker.
+- **A circle of sessions blocking each other** is a deadlock the deadlock monitor hasn't resolved yet, usually within seconds. It is drawn from its lowest SPID and not listed as a head blocker. Once resolved, it appears on the [Deadlocks](Deadlocks) page with its victim.
 - A blocker that isn't a user process (a system task) is still shown, so its chain has a head.
 
 ---
