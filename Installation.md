@@ -41,11 +41,11 @@ Every installer is built by GitHub Actions from the repository's code, never on 
 
 | Source | When it's built | Where to download it | Kept for |
 |---|---|---|---|
-| **Release** (recommended) | When a version is tagged, e.g. `v0.34.0` | [Releases](https://github.com/aselasampath/sqlvitals/releases) → the version → **Assets**. No GitHub account needed. | Always |
+| **Release** (recommended) | When a version is tagged, e.g. `v0.34.2` | [Releases](https://github.com/aselasampath/sqlvitals/releases) → the version → **Assets**. No GitHub account needed. | Always |
 | **Release run artifact** | Same build as the release | *Actions* → *Release – Build and publish SqlVitals Setup* → the run → **Artifacts** → `SqlVitals-Setup-<version>`. Needs a GitHub sign-in. | 90 days |
 | **Pull request** | Every push to a PR to `main` | See below | 14 days |
 
-If a release shows only *Source code* under **Assets** (as 0.34.0 does), its Setup is in that release's run artifacts.
+If a release shows only *Source code* under **Assets** (as 0.34.0 does), its Setup is in that release's run artifacts. 0.34.2 has the same features, with Setup attached.
 
 ## Get the latest version
 

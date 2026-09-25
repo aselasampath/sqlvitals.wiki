@@ -11,7 +11,7 @@ It answers questions like:
 - *Did a query get slower?* Automatic detection of query regressions, with the before and after execution plans.
 - *What should I fix?* Ready-to-review scripts for missing indexes, unused indexes, fragmentation and stale statistics. SqlVitals never runs them for you.
 
-> This wiki describes SqlVitals **0.34.0** (the current code on `main`). Download the installer from the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest), under **Assets**. If the latest release is older than 0.34.0, some features described here aren't in it yet. See [Installation](Installation#get-the-latest-version).
+> This wiki describes SqlVitals **0.34.2** (the current code on `main`). Download the installer from the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest), under **Assets**. If the latest release is older than 0.34.2, some features described here aren't in it yet. See [Installation](Installation#get-the-latest-version).
 
 ---
 

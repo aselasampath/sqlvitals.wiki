@@ -91,8 +91,8 @@ Releases are built by `.github/workflows/release.yml` when a version tag is push
 
    ```powershell
    git switch main; git pull
-   git tag v0.34.0              # "v" + <Version>, exactly
-   git push origin v0.34.0
+   git tag v0.34.2              # "v" + <Version>, exactly
+   git push origin v0.34.2
    ```
 
    > **Don't publish the release on GitHub's *Draft a new release* page.** A published release is immutable, so the workflow can't attach Setup to it. If you prefer the web page, create the tag there but click **Save draft**. The workflow then attaches Setup and publishes the draft for you.
