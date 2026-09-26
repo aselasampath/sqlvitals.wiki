@@ -7,6 +7,7 @@ Step-by-step guides for common situations. You don't need to know which screen t
 - [Users get deadlock errors (1205)](#users-get-deadlock-errors-1205)
 - [A scheduled job failed or is taking too long](#a-scheduled-job-failed-or-is-taking-too-long)
 - [Are my backups meeting the RPO?](#are-my-backups-meeting-the-rpo)
+- [Is the storage slow?](#is-the-storage-slow)
 - [Something happened overnight](#something-happened-overnight)
 - [A query got slower after a release](#a-query-got-slower-after-a-release)
 - [Is today normal?](#is-today-normal)
@@ -77,7 +78,16 @@ This is usually **blocking**.
 5. Select a database for its backup history: check **Checksum** says *Yes* and the files go where you expect.
 6. If an amber line mentions an **availability group**, look at the replica that takes the backups too. See [Backups → Reading it](Backups#reading-it).
 
-## Something happened overnight
+## Is the storage slow?
+
+*Waits show `PAGEIOLATCH_*` or `WRITELOG` (see [Wait Statistics](Wait-Statistics)), or the storage team asks whether SQL Server is seeing slow disks.*
+
+1. Open **💽 File I/O** and wait one interval (10 s) for the first figures. Files over the threshold are at the top: **red** at five times it, **amber** over it.
+2. Set the thresholds to suit the storage: e.g. `10` ms for data and `2` ms for log files on all-flash, the defaults (20 and 10) for a typical SAN. Press **Enter**.
+3. Look at the **Volumes** grid. Several slow files on one volume point at the storage: take the volume and the times to the storage team. One slow file on a fine volume points at that database's workload.
+4. **Log file** slow on writes: every commit waits for it. It needs fast storage of its own.
+5. **Data file** slow on reads with large **KB/read**: scans. Find them in [Resource Queries](Query-Performance#resource-queries) by reads.
+6. To measure a particular job or report: choose **Latency over → Since the first reading**, press **↺ Start over**, run it, then read the page. See [File I/O → Reading it](File-IO#reading-it).
 
 1. Make sure the connection has **Monitor in background** on. History only exists for monitored connections.
 2. **💓 Live Metrics → Custom…**: set From/To around the incident, and press **Show**. Look for the CPU or wait spike.

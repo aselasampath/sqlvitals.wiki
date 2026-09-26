@@ -30,8 +30,9 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Health dot** | The coloured indicator per connection in the sidebar |
 | **Health score** | A 0–100 number per connection: 100 minus the points lost by health checks past their thresholds. See [Health score](Health-Dot-and-Background-Monitoring#health-score). |
 | **Implicit conversion** | See *CONVERT_IMPLICIT* |
+| **I/O latency** | How long one read or write to a database file takes, in milliseconds. SQL Server records the total wait for each file's reads and writes (its **I/O stall**); divided by how many there were, it's the average latency. The [File I/O](File-IO) page works it out over the last few seconds. |
 | **Key / RID lookup** | After an index seek, fetching the rest of the row from the clustered index (key) or heap (RID). Expensive when repeated many times. |
-| **Latch** | A short internal lock on a memory structure. `PAGELATCH` = in-memory page; `PAGEIOLATCH` = page being read from disk. |
+| **Latch** | A short internal lock on a memory structure. `PAGELATCH` = in-memory page; `PAGEIOLATCH` = page being read from disk: many of them point at slow [file I/O](File-IO). |
 | **Log chain** | The unbroken series of log backups since a full backup, which a point-in-time restore replays. Switching a database to SIMPLE breaks it; a full or differential backup starts it again. |
 | **Logical reads** | Pages read from memory. The best measure of how much data a query touches. |
 | **MAXDOP** | *Max degree of parallelism*: how many CPUs one query may use |

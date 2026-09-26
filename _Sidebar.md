@@ -11,6 +11,7 @@
 - [Deadlocks](Deadlocks)
 - [Agent Jobs](Agent-Jobs)
 - [Backups](Backups)
+- [File I/O](File-IO)
 - [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring)
 - [Alerts](Alerts)
 - [Notifications and Tray](Notifications-and-Tray)

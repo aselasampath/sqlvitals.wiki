@@ -57,7 +57,7 @@ SqlVitals sorts wait types into a few categories, used in Top Waits, Active Wait
 | Category | Usually means | Typical wait types | Where to look next |
 |---|---|---|---|
 | **CPU** | Queries are competing for processors, or running in parallel | `SOS_SCHEDULER_YIELD`, `CXPACKET`, `CXCONSUMER`, `THREADPOOL` | [Resource Queries](Query-Performance#resource-queries) by CPU; *Max DOP* and *Cost Threshold* on [DB Storage](Server-Resources#db-storage) |
-| **I/O** | Reading data from disk, or writing the transaction log | `PAGEIOLATCH_SH/EX`, `WRITELOG`, `IO_COMPLETION` | [Resource Queries](Query-Performance#resource-queries) by reads, [Missing Indexes](Index-and-Statistics-Maintenance#missing-indexes), storage latency |
+| **I/O** | Reading data from disk, or writing the transaction log | `PAGEIOLATCH_SH/EX`, `WRITELOG`, `IO_COMPLETION` | [Resource Queries](Query-Performance#resource-queries) by reads, [Missing Indexes](Index-and-Statistics-Maintenance#missing-indexes), storage latency per file on [File I/O](File-IO) |
 | **Memory** | Waiting for memory, or for pages in memory (latches) | `RESOURCE_SEMAPHORE`, `PAGELATCH_*`, `LATCH_*` | [Memory Grants](Server-Resources#memory-grants), [TempDB](Server-Resources#tempdb) |
 | **Locks** | Blocking: one query waits for another's lock | `LCK_M_S`, `LCK_M_X`, `LCK_M_U`, … | [Processes](Live-Monitoring#processes-blocking-chains) |
 | **Network** | The client isn't reading results fast enough | `ASYNC_NETWORK_IO` | The application: it may be fetching huge result sets or processing rows one by one |

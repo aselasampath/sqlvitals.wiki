@@ -20,11 +20,12 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
                                  │ project reference (no HTTP)
 ┌────────────────────────────────▼──────────────── SqlVitals.Engine (net8.0 library) ───────────────┐
 │  Repositories/  WaitStatsRepository, SpTrace-, TempDb-, PlanCacheHealth-, History-,                │
-│                 QueryRegression-, Deadlock-, AgentJob-, Backup- ── all derive from BaseRepository  │
+│                 QueryRegression-, Deadlock-, AgentJob-, Backup-, FileIo- ── base: BaseRepository   │
 │  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds, HealthScore, BlockingChains       │
 │  Deadlocks/     DeadlockReportParser → DeadlockReport, DeadlockPatterns                            │
 │  AgentJobs/     AgentJob, AgentJobHistory (runs and steps), MsdbTime                               │
 │  Backups/       DatabaseBackup (RPO warnings, recovery point), BackupRpo, BackupHistoryEntry       │
+│  FileIo/        FileIoTracker (readings) → FileLatencyList (per file, per volume), thresholds      │
 │  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
 │  Alerts/        AlertTracker, Alert, AlertSettings, AlertNotification                               │
 │  ExecutionPlans/ ShowplanParser → ExecutionPlan, PlanTreeLayout                                     │
@@ -123,6 +124,10 @@ MonitoringManager ─ one MonitoringSession per connection with "Monitor in back
 
 `BackupsPage` → `BackupRepository` (edition check, then one query: every database in `sys.databases` with its newest full, differential and log backup from `msdb.dbo.backupset` since its `create_date`, ranked and pivoted in one pass over `backupset`, and `sys.database_recovery_status.last_log_backup_lsn`) → `DatabaseBackup.From` (Engine, pure: warnings against the `BackupRpo` saved in `settings.dat`, status, ages, recovery point) → sorted with the red and amber ones first. Selecting a database reads its `backupset` rows. `MainWindow` disables the button on Azure SQL Database. See [Backups](Backups#under-the-hood).
 
+### 12. File I/O latency
+
+`FileIoPage` (a `DispatcherTimer` while the page is open) → `FileIoRepository.ReadFileIoAsync` (the edition and `sqlserver_start_time`, then every file's totals from `sys.dm_io_virtual_file_stats` with `SYSDATETIME()`; volumes from `sys.dm_os_volume_stats`, cached per file) → `FileIoTracker.Add` (Engine, pure: keeps the first, previous and last readings, starts again after a restart) → `FileLatencyList.Between` (the change per file between two readings: latency, rates, status against the `FileLatencyThresholds` saved in `settings.dat`; totals per volume). Changing the thresholds or the window re-grades the readings already held. See [File I/O](File-IO#under-the-hood).
+
 ## Data access conventions
 
 ### BaseRepository wrappers
@@ -163,6 +168,7 @@ There are **no `.sql` files**. Each query is a C# raw string literal (`"""…"""
 | Processes (blocking chains) | `sys.dm_exec_sessions`, `sys.dm_exec_requests` (`blocking_session_id`), `sys.dm_exec_connections` (`most_recent_sql_handle`), `sys.dm_exec_sql_text`; chains built by `Engine/Monitoring/BlockingChains` |
 | Deadlocks | `sys.dm_xe_sessions`, `sys.dm_xe_session_targets` (system_health), `sys.fn_xe_file_target_read_file`; parsed by `Engine/Deadlocks/DeadlockReportParser` |
 | Backups | `msdb.dbo.backupset`, `backupmediafamily`; `sys.databases`, `sys.database_recovery_status`; worked out by `Engine/Backups` |
+| File I/O | `sys.dm_io_virtual_file_stats`, `sys.master_files` (`sys.database_files` on Azure SQL Database), `sys.dm_os_volume_stats`, `sys.dm_os_sys_info`; latency worked out by `Engine/FileIo` from the change between readings |
 | Agent Jobs | `msdb.dbo.sysjobs`, `sysjobhistory`, `sysjobactivity`, `syssessions`, `sysjobschedules`, `sysschedules`, `syscategories`; `sys.dm_server_services`, `sys.configurations` (`Agent XPs`); worked out by `Engine/AgentJobs` |
 | TempDB | `sys.dm_db_session_space_usage`, `sys.master_files` |
 | Memory | `sys.dm_exec_query_memory_grants`, `sys.dm_os_memory_clerks`, `sys.dm_os_sys_memory`, `sys.dm_os_process_memory` |
