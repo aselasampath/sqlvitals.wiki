@@ -32,12 +32,13 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Implicit conversion** | See *CONVERT_IMPLICIT* |
 | **Key / RID lookup** | After an index seek, fetching the rest of the row from the clustered index (key) or heap (RID). Expensive when repeated many times. |
 | **Latch** | A short internal lock on a memory structure. `PAGELATCH` = in-memory page; `PAGEIOLATCH` = page being read from disk. |
+| **Log chain** | The unbroken series of log backups since a full backup, which a point-in-time restore replays. Switching a database to SIMPLE breaks it; a full or differential backup starts it again. |
 | **Logical reads** | Pages read from memory. The best measure of how much data a query touches. |
 | **MAXDOP** | *Max degree of parallelism*: how many CPUs one query may use |
 | **Memory clerk** | A consumer of SQL Server memory, e.g. the buffer pool or plan cache |
 | **Memory grant** | Workspace memory a query reserves for sorts and hashes before running. **Pending** = waiting for one. |
 | **Missing index** | An index the optimizer noted would have helped a query |
-| **msdb** | The system database where SQL Server Agent keeps its jobs, schedules and job history. The [Agent Jobs](Agent-Jobs) page reads it. |
+| **msdb** | The system database where SQL Server Agent keeps its jobs, schedules and job history, and where SQL Server records every backup (`backupset`). The [Agent Jobs](Agent-Jobs) and [Backups](Backups) pages read it. |
 | **NOLOCK / READ UNCOMMITTED** | Reading without waiting for locks. SqlVitals reads diagnostic views this way so it never gets blocked itself. |
 | **Page life expectancy (PLE)** | Seconds a data page is expected to stay in memory. Low or quickly falling = memory pressure. |
 | **Parameter sniffing** | A plan compiled for one parameter value, reused for very different values |
@@ -47,8 +48,10 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Plan regression** | A query getting a worse execution plan than before, and running slower |
 | **Query hash** | A fingerprint that groups queries differing only in literal values |
 | **Query Store** | A per-database feature (SQL Server 2016+, Azure SQL) that keeps query history and plans across restarts |
+| **Recovery model** | How a database keeps its transaction log. **SIMPLE**: the log is reused after each checkpoint, so the database can only be restored to its last full or differential backup. **FULL** (and **BULK_LOGGED**): the log is kept until a **log backup**, which allows a restore to any point in time; without log backups the log keeps growing. |
 | **REORGANIZE / REBUILD** | Index maintenance. Reorganize is light and always online. Rebuild recreates the index and is thorough but heavier. |
 | **Resource wait** | The part of a wait spent waiting for the resource itself (disk, lock, memory) |
+| **RPO (recovery point objective)** | How much work, measured in time, you can afford to lose if a database has to be restored. Met by taking backups at least that often. See [Backups](Backups). |
 | **Signal wait** | The part of a wait spent waiting for a CPU after the resource became available. A high share means CPU pressure. |
 | **SPID / session ID** | The number identifying a connection on the server |
 | **SQL Server Agent** | The Windows service that runs scheduled **jobs** (backups, maintenance, ETL), each made of one or more **steps**. Not in Express or Azure SQL Database. See [Agent Jobs](Agent-Jobs). |

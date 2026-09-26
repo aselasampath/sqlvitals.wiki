@@ -7,6 +7,7 @@ It answers questions like:
 - *Is the server healthy right now?* A coloured dot and a 0–100 health score per connection, a live dashboard and live blocking chains with the head blocker named.
 - *Why is it slow?* Wait statistics, the busiest queries, blocked sessions, memory and TempDB pressure.
 - *Why do we keep getting deadlocks?* The recent deadlocks from SQL Server's built-in system_health session: the victim, the other sessions, the objects and statements, and which ones keep coming back.
+- *Could every database be restored, and how much would we lose?* Each database's last full, differential and log backup, how much work is at risk right now, and a warning when a backup is missing or older than your RPO.
 - *Did last night's backup or ETL job fail?* Every SQL Agent job with its last run, how long it took against its average and when it runs next; failed jobs and jobs running longer than usual first, with the failing step's error.
 - *What went wrong overnight, and when?* Alerts record every threshold breach with its start, end and worst value, and a Windows notification tells you when one starts, even with the window closed.
 - *Where does this query spend its time?* Graphical execution plans like SSMS, with costly operators, warnings and bad estimates highlighted.
@@ -14,7 +15,7 @@ It answers questions like:
 - *Did a query get slower?* Automatic detection of query regressions, with the before and after execution plans.
 - *What should I fix?* Ready-to-review scripts for missing indexes, unused indexes, fragmentation and stale statistics. SqlVitals never runs them for you.
 
-> This wiki describes SqlVitals **0.39.0** (the current code on `main`). Download the installer from the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest), under **Assets**. If the latest release is older than 0.39.0, some features described here aren't in it yet: the [SQL Agent job monitor](Agent-Jobs) is new in 0.39.0; the [deadlock history](Deadlocks) in 0.38.0; the [blocking chain viewer](Live-Monitoring#processes-blocking-chains) in 0.37.0; the [health score](Health-Dot-and-Background-Monitoring#health-score) is new in 0.36.0; the graphical [execution plans](Execution-Plans) and [notifications and tray](Notifications-and-Tray) in 0.35.0. See [Installation](Installation#get-the-latest-version).
+> This wiki describes SqlVitals **0.40.0** (the current code on `main`). Download the installer from the [latest release](https://github.com/aselasampath/sqlvitals/releases/latest), under **Assets**. If the latest release is older than 0.40.0, some features described here aren't in it yet: the [backup status and RPO warnings](Backups) are new in 0.40.0; the [SQL Agent job monitor](Agent-Jobs) in 0.39.0; the [deadlock history](Deadlocks) in 0.38.0; the [blocking chain viewer](Live-Monitoring#processes-blocking-chains) in 0.37.0; the [health score](Health-Dot-and-Background-Monitoring#health-score) is new in 0.36.0; the graphical [execution plans](Execution-Plans) and [notifications and tray](Notifications-and-Tray) in 0.35.0. See [Installation](Installation#get-the-latest-version).
 
 ---
 
@@ -39,6 +40,7 @@ New to terms like *wait type*, *page life expectancy* or *Query Store*? See the 
 | **Live health** | 💓 Live Metrics, 🔗 Processes, ⚡ Active Waits | Live charts, blocking chains as trees with their head blockers, sessions waiting right now | [Live Monitoring](Live-Monitoring) |
 | **Deadlocks** | 💥 Deadlocks | Recent deadlocks from system_health: victim, participants, objects, statements; recurring patterns; save as `.xdl` for SSMS | [Deadlocks](Deadlocks) |
 | **Agent jobs** | 🕒 Agent Jobs | Every SQL Agent job: last run, duration against its average, next run; failed and long-running jobs first; each run's steps and errors | [Agent Jobs](Agent-Jobs) |
+| **Backups** | 💾 Backups | Each database's last full, differential and log backup and the data at risk now; missing and overdue backups first, against the RPO you set; each database's backup history | [Backups](Backups) |
 | **Connection health** | Sidebar health dot and score, score on 💓 Live Metrics | 🟢 / 🟠 / 🔴 and a 0–100 score per connection, on thresholds you set; click the score for the checks that lowered it | [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring) |
 | **Alerts** | 🔔 Alerts | A timeline of threshold breaches: when each started and ended, and its worst value | [Alerts](Alerts) |
 | **Background watching** | Notification-area icon, Windows notifications | A notification when an alert starts (click it to open the alert), muting per connection; minimizing or closing keeps monitoring running | [Notifications and Tray](Notifications-and-Tray) |

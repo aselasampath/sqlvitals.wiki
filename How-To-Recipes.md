@@ -6,6 +6,7 @@ Step-by-step guides for common situations. You don't need to know which screen t
 - [Users say the application is hanging](#users-say-the-application-is-hanging)
 - [Users get deadlock errors (1205)](#users-get-deadlock-errors-1205)
 - [A scheduled job failed or is taking too long](#a-scheduled-job-failed-or-is-taking-too-long)
+- [Are my backups meeting the RPO?](#are-my-backups-meeting-the-rpo)
 - [Something happened overnight](#something-happened-overnight)
 - [A query got slower after a release](#a-query-got-slower-after-a-release)
 - [Is today normal?](#is-today-normal)
@@ -64,6 +65,17 @@ This is usually **blocking**.
 4. For a job **running long**, compare **Duration** with **Average**. Then open **🔗 Processes**: its session (program *SQLAgent - TSQL JobStep*) may be blocked by another.
 5. **Failed runs** like *5 of 30* means it fails often, not just today. Read the older failed runs' messages too.
 6. See [Agent Jobs → Reading it](Agent-Jobs#reading-it) for the usual causes: a dropped owner login, a full backup disk, blocking.
+
+## Are my backups meeting the RPO?
+
+*An audit asks, a restore is on the horizon, or you just want to know every database is covered.*
+
+1. Open **💾 Backups**. Set the two ages to your RPO: how old a **full** backup may get (e.g. `26h` with nightly fulls) and a **log** backup (e.g. `30 min` with 15-minute log backups). Press **Enter**.
+2. **Red** rows have nothing to restore (*No full backup*), or no log backups in FULL recovery (*No log backup*, *Log chain broken*). Fix those first.
+3. **Amber** rows have a backup older than the ages you set. Open **🕒 Agent Jobs**: the backup job has usually failed, or is still running.
+4. **Data at risk** is how much work each database would lose right now. Sort by it to see the worst.
+5. Select a database for its backup history: check **Checksum** says *Yes* and the files go where you expect.
+6. If an amber line mentions an **availability group**, look at the replica that takes the backups too. See [Backups → Reading it](Backups#reading-it).
 
 ## Something happened overnight
 
