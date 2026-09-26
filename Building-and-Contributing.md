@@ -66,9 +66,10 @@ See [Architecture](Architecture) for how the pieces fit together.
 .\SqlVitals\Installer\Build-Installer.ps1                                # unsigned dev build
 .\SqlVitals\Installer\Build-Installer.ps1 -CertificateThumbprint <sha1>  # signed release build
 # artifacts\SqlVitals-Setup-<version>.exe (+ .sha256)
+# artifacts\SqlVitals-<version>-win-x64-portable.zip (+ .sha256)
 ```
 
-The script publishes `SqlVitals.Desktop` **self-contained** for win-x64, writes a manifest with each file's size and SHA-256, zips it, and embeds the zip in `SqlVitals.Setup.exe`. A plain `dotnet build` also builds Setup, but **without the payload**, and that Setup says so when it starts.
+The script publishes `SqlVitals.Desktop` **self-contained** for win-x64 and zips that folder, inside a `SqlVitals-<version>` folder, as the portable zip. It then writes a manifest with each file's size and SHA-256, zips it, and embeds the zip in `SqlVitals.Setup.exe`. A plain `dotnet build` also builds Setup, but **without the payload**, and that Setup says so when it starts.
 
 **Version:** `<Version>` in `SqlVitals/Desktop/SqlVitals.Desktop.csproj` is the release number. CI and the installer both read it.
 
@@ -78,9 +79,9 @@ The script publishes `SqlVitals.Desktop` **self-contained** for win-x64, writes 
 
 1. Reads the version from the Desktop `.csproj`.
 2. Runs `Installer.Tests`, then `Engine.Tests` (Release).
-3. Builds an **unsigned** Setup with `Build-Installer.ps1`.
-4. Posts the file name, size, SHA-256 and commit to the run summary.
-5. Uploads `SqlVitals-Setup-<version>-pr<N>` as an artifact, kept for **14 days** (Actions tab → run → *Artifacts*).
+3. Builds an **unsigned** Setup and portable zip with `Build-Installer.ps1`.
+4. Posts the file names, sizes, SHA-256 hashes and commit to the run summary.
+5. Uploads `SqlVitals-Setup-<version>-pr<N>` and `SqlVitals-<version>-win-x64-portable-pr<N>` as artifacts, kept for **14 days** (Actions tab → run → *Artifacts*).
 
 A new push cancels the build still running for the previous one. PR builds are unsigned, so Windows SmartScreen may ask to confirm (*More info → Run anyway*).
 
@@ -105,9 +106,9 @@ What the workflow does:
 
 1. Checks that the tag is `v` + `<Version>`. If it isn't, it stops before building anything, so the tag, the Setup file name and the version in *Settings → Apps* always agree.
 2. Runs `Installer.Tests` and `Engine.Tests` (Release).
-3. Builds Setup with `Build-Installer.ps1`.
-4. Uploads `SqlVitals-Setup-<version>` (the `.exe` and `.sha256`) as a run artifact, kept for **90 days**.
-5. Creates the GitHub Release **as a draft**, titled *SqlVitals &lt;version&gt;*, with an install section (including the SHA-256) followed by notes generated from the PRs merged since the previous tag. It attaches the `.exe` and `.sha256` and checks that both arrived at full size.
+3. Builds Setup and the portable zip with `Build-Installer.ps1`.
+4. Uploads `SqlVitals-Setup-<version>` (the `.exe` and `.sha256`) and `SqlVitals-<version>-win-x64-portable` (the `.zip` and `.sha256`) as run artifacts, kept for **90 days**.
+5. Creates the GitHub Release **as a draft**, titled *SqlVitals &lt;version&gt;*, with install and portable sections (each with its SHA-256) followed by notes generated from the PRs merged since the previous tag. It attaches all four files and checks that each arrived at full size.
 6. Publishes the release. A tag with a suffix, such as `v1.0.0-beta.1`, becomes a **pre-release**. Otherwise the release becomes *Latest*.
 
 **Why a draft first:** releases in this repository are **immutable**. Once a release is published, its files can't be changed and its tag can't be reused. If anything fails before publishing, the release stays a draft you can fix or delete, and the tag can be pushed again.
