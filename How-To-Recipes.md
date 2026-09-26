@@ -8,6 +8,7 @@ Step-by-step guides for common situations. You don't need to know which screen t
 - [A scheduled job failed or is taking too long](#a-scheduled-job-failed-or-is-taking-too-long)
 - [Are my backups meeting the RPO?](#are-my-backups-meeting-the-rpo)
 - [Is the storage slow?](#is-the-storage-slow)
+- [Is this server set up right?](#is-this-server-set-up-right)
 - [Something happened overnight](#something-happened-overnight)
 - [A query got slower after a release](#a-query-got-slower-after-a-release)
 - [Is today normal?](#is-today-normal)
@@ -89,6 +90,19 @@ This is usually **blocking**.
 5. **Data file** slow on reads with large **KB/read**: scans. Find them in [Resource Queries](Query-Performance#resource-queries) by reads.
 6. To measure a particular job or report: choose **Latency over → Since the first reading**, press **↺ Start over**, run it, then read the page. See [File I/O → Reading it](File-IO#reading-it).
 
+## Is this server set up right?
+
+*You've taken over a server, just installed or upgraded one, or an audit is coming.*
+
+1. Open **✅ Config Checks**. Warnings are at the top, amber.
+2. Start with the server settings: **Max server memory** not set, then **MAXDOP** and **Cost threshold for parallelism**. They take effect at `RECONFIGURE`, without a restart.
+3. **TempDB data files** and **file sizes**: add or grow files so there's one per processor up to 8, all the same size. Check the drive has room first.
+4. **Auto-shrink** and **Page verify** are safe to fix at any time.
+5. **Compatibility level** changes query plans: turn Query Store on first and change it at a quiet time; watch [Query Regressions](Query-Regressions) afterwards.
+6. **📝 Script the warnings** gives one script for all of them: review it, run the parts you agree with, then press **↻ Check again**. See [Configuration Checks → Reading it](Configuration-Checks#reading-it).
+
+## Something happened overnight
+
 1. Make sure the connection has **Monitor in background** on. History only exists for monitored connections.
 2. **💓 Live Metrics → Custom…**: set From/To around the incident, and press **Show**. Look for the CPU or wait spike.
 3. **📈 Wait Trend → same range → Top Waits**: which wait types rose.
@@ -115,7 +129,7 @@ This is usually **blocking**.
 2. **View Plan** on the top queries. In the [graphical plan](Execution-Plans), look at the highlighted (≥ 25 % cost) operators: scans on big tables, big sorts, and **⚠** warnings. A green missing-index hint is worth reviewing.
 3. **⚠️ Implicit Conv.**: data-type mismatches cause scans that burn CPU.
 4. **🔎 Plan Cache Health → Multi-Plan Queries**: many compilations cost CPU too.
-5. **🗄️ DB Storage → Max DOP / Cost Threshold**: a cost threshold of 5 (the default) often causes too much parallelism (`CXPACKET` waits).
+5. **🗄️ DB Storage → Max DOP / Cost Threshold**: a cost threshold of 5 (the default) often causes too much parallelism (`CXPACKET` waits). **✅ Config Checks** says what to set them to for this server.
 
 ## Plan routine index and statistics maintenance
 

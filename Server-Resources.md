@@ -68,6 +68,8 @@ Three views:
 
 On **Azure SQL Database**, server-level parts (TempDB files, `sp_configure`) aren't available and are skipped automatically.
 
+> **Tip:** [Configuration Checks](Configuration-Checks) checks these settings for you: MAXDOP, cost threshold, max server memory, TempDB's files, auto-shrink, page verify and compatibility level, with the value recommended for this server.
+
 ---
 
 ## App Connections

@@ -19,13 +19,14 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
 └────────────────────────────────┼───────────────────────────────────────────────────────────────────┘
                                  │ project reference (no HTTP)
 ┌────────────────────────────────▼──────────────── SqlVitals.Engine (net8.0 library) ───────────────┐
-│  Repositories/  WaitStatsRepository, SpTrace-, TempDb-, PlanCacheHealth-, History-,                │
+│  Repositories/  WaitStatsRepository, SpTrace-, TempDb-, PlanCacheHealth-, History-, Configuration-,│
 │                 QueryRegression-, Deadlock-, AgentJob-, Backup-, FileIo- ── base: BaseRepository   │
 │  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds, HealthScore, BlockingChains       │
 │  Deadlocks/     DeadlockReportParser → DeadlockReport, DeadlockPatterns                            │
 │  AgentJobs/     AgentJob, AgentJobHistory (runs and steps), MsdbTime                               │
 │  Backups/       DatabaseBackup (RPO warnings, recovery point), BackupRpo, BackupHistoryEntry       │
 │  FileIo/        FileIoTracker (readings) → FileLatencyList (per file, per volume), thresholds      │
+│  ConfigChecks/  ConfigurationChecks: Pass / Warn, recommended values, fix scripts                  │
 │  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
 │  Alerts/        AlertTracker, Alert, AlertSettings, AlertNotification                               │
 │  ExecutionPlans/ ShowplanParser → ExecutionPlan, PlanTreeLayout                                     │
@@ -128,6 +129,10 @@ MonitoringManager ─ one MonitoringSession per connection with "Monitor in back
 
 `FileIoPage` (a `DispatcherTimer` while the page is open) → `FileIoRepository.ReadFileIoAsync` (the edition and `sqlserver_start_time`, then every file's totals from `sys.dm_io_virtual_file_stats` with `SYSDATETIME()`; volumes from `sys.dm_os_volume_stats`, cached per file) → `FileIoTracker.Add` (Engine, pure: keeps the first, previous and last readings, starts again after a restart) → `FileLatencyList.Between` (the change per file between two readings: latency, rates, status against the `FileLatencyThresholds` saved in `settings.dat`; totals per volume). Changing the thresholds or the window re-grades the readings already held. See [File I/O](File-IO#under-the-hood).
 
+### 13. Configuration checks
+
+`ConfigChecksPage` → `ConfigurationRepository.GetConfigurationChecksAsync` (the edition and version, `sys.databases`; then on SQL Server and Managed Instance `sys.configurations`, the processors and NUMA nodes from `sys.dm_os_schedulers` and `sys.dm_os_nodes` and the memory from `sys.dm_os_sys_info` when `VIEW SERVER STATE` allows, and `tempdb.sys.database_files`; on Azure SQL Database the `MAXDOP` database scoped configuration) → `ConfigurationChecks.Run` (Engine, pure: Pass, Warn or Not checked per check, the recommended values for this server's processors and memory, explanations and fix scripts) → sorted with the warnings first. Nothing is saved and nothing runs in the background. See [Configuration Checks](Configuration-Checks#under-the-hood).
+
 ## Data access conventions
 
 ### BaseRepository wrappers
@@ -169,6 +174,7 @@ There are **no `.sql` files**. Each query is a C# raw string literal (`"""…"""
 | Deadlocks | `sys.dm_xe_sessions`, `sys.dm_xe_session_targets` (system_health), `sys.fn_xe_file_target_read_file`; parsed by `Engine/Deadlocks/DeadlockReportParser` |
 | Backups | `msdb.dbo.backupset`, `backupmediafamily`; `sys.databases`, `sys.database_recovery_status`; worked out by `Engine/Backups` |
 | File I/O | `sys.dm_io_virtual_file_stats`, `sys.master_files` (`sys.database_files` on Azure SQL Database), `sys.dm_os_volume_stats`, `sys.dm_os_sys_info`; latency worked out by `Engine/FileIo` from the change between readings |
+| Config Checks | `sys.configurations`, `sys.dm_os_schedulers`, `sys.dm_os_nodes`, `sys.dm_os_sys_info`, `tempdb.sys.database_files`, `sys.databases`; `sys.database_scoped_configurations` on Azure SQL Database; checked by `Engine/ConfigChecks` |
 | Agent Jobs | `msdb.dbo.sysjobs`, `sysjobhistory`, `sysjobactivity`, `syssessions`, `sysjobschedules`, `sysschedules`, `syscategories`; `sys.dm_server_services`, `sys.configurations` (`Agent XPs`); worked out by `Engine/AgentJobs` |
 | TempDB | `sys.dm_db_session_space_usage`, `sys.master_files` |
 | Memory | `sys.dm_exec_query_memory_grants`, `sys.dm_os_memory_clerks`, `sys.dm_os_sys_memory`, `sys.dm_os_process_memory` |

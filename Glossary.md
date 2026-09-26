@@ -5,6 +5,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | Term | Meaning |
 |---|---|
 | **Alert** | A record of one health indicator staying past its threshold for a few samples in a row: when it started and ended, and its worst value. See [Alerts](Alerts). |
+| **Auto-shrink** | A database option that shrinks its files by itself whenever a quarter of them is free. It fragments indexes and the space is usually needed again, so it should be OFF. |
 | **Azure SQL Database** | Microsoft's managed, single-database SQL service. Some server-level views aren't available on it, and SqlVitals adapts automatically. |
 | **Azure SQL Managed Instance (MI)** | A managed, near-complete SQL Server in Azure. Behaves like on-premises for SqlVitals. |
 | **Baseline** | A reference period to compare against. On trend pages: the same time last week. On Query Regressions: *the 7 days before* or *the same time last week*. |
@@ -13,9 +14,10 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Cardinality estimate** | The optimizer's guess of how many rows an operation returns. Bad guesses lead to bad plans. |
 | **Clustered index / heap** | A clustered index stores the table in key order. A heap is a table without one. |
 | **Collector** | SqlVitals' background task that reads Live Metrics for one connection at an interval. |
+| **Compatibility level** | A database setting that decides which SQL Server version's query optimizer and T-SQL behaviour it gets: 160 for SQL Server 2022, 150 for 2019. An upgraded database keeps its old level until it's changed. |
 | **Connection** | A saved server and database in SqlVitals. |
 | **CONVERT_IMPLICIT** | SQL Server converting one data type to another in a comparison. It can prevent index seeks. |
-| **Cost threshold for parallelism** | The estimated query cost above which SQL Server considers a parallel plan. The default of 5 is widely considered too low. |
+| **Cost threshold for parallelism** | The estimated query cost above which SQL Server considers a parallel plan. The default of 5 is widely considered too low; 50 is a common starting point. See [Configuration Checks](Configuration-Checks). |
 | **CXPACKET / CXCONSUMER** | Waits from parallel queries coordinating their threads |
 | **Deadlock** | Two or more sessions each holding a lock another needs, so none can go on. SQL Server rolls one back (the **victim**, error 1205) so the others can finish. See [Deadlocks](Deadlocks). |
 | **Deadlock graph (.xdl)** | A deadlock report saved as a file. SSMS opens it as a drawing of the processes and the locks they fought over. |
@@ -35,13 +37,16 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Latch** | A short internal lock on a memory structure. `PAGELATCH` = in-memory page; `PAGEIOLATCH` = page being read from disk: many of them point at slow [file I/O](File-IO). |
 | **Log chain** | The unbroken series of log backups since a full backup, which a point-in-time restore replays. Switching a database to SIMPLE breaks it; a full or differential backup starts it again. |
 | **Logical reads** | Pages read from memory. The best measure of how much data a query touches. |
-| **MAXDOP** | *Max degree of parallelism*: how many CPUs one query may use |
+| **Max server memory** | The most memory SQL Server's buffer pool and caches may take (`sp_configure 'max server memory (MB)'`). Left at the default it has no limit, and Windows can run short. |
+| **MAXDOP** | *Max degree of parallelism*: how many CPUs one query may use. [Configuration Checks](Configuration-Checks) works out the recommended value from the server's processors and NUMA nodes. |
 | **Memory clerk** | A consumer of SQL Server memory, e.g. the buffer pool or plan cache |
 | **Memory grant** | Workspace memory a query reserves for sorts and hashes before running. **Pending** = waiting for one. |
 | **Missing index** | An index the optimizer noted would have helped a query |
 | **msdb** | The system database where SQL Server Agent keeps its jobs, schedules and job history, and where SQL Server records every backup (`backupset`). The [Agent Jobs](Agent-Jobs) and [Backups](Backups) pages read it. |
 | **NOLOCK / READ UNCOMMITTED** | Reading without waiting for locks. SqlVitals reads diagnostic views this way so it never gets blocked itself. |
+| **NUMA node** | A group of processors with their own memory. Queries run best within one node, which is why the recommended MAXDOP depends on the processors per node. |
 | **Page life expectancy (PLE)** | Seconds a data page is expected to stay in memory. Low or quickly falling = memory pressure. |
+| **Page verify** | How a database detects damaged pages. **CHECKSUM** (the default since SQL Server 2005) checks every page as it's read; TORN_PAGE_DETECTION and NONE catch little or nothing. |
 | **Parameter sniffing** | A plan compiled for one parameter value, reused for very different values |
 | **Physical reads** | Pages read from disk because they weren't in memory |
 | **Plan cache** | Where SQL Server keeps compiled plans for reuse. Cleared on restart and under memory pressure. |
