@@ -88,7 +88,7 @@ A new push cancels the build still running for the previous one. PR builds are u
 
 Releases are built by `.github/workflows/release.yml` when a version tag is pushed. Nobody builds or uploads Setup by hand.
 
-1. **Bump the version** in a PR: `<Version>` in `SqlVitals/Desktop/SqlVitals.Desktop.csproj` (and the *Current version* line in the README). Merge it.
+1. **Bump the version** in a PR: `<Version>` in `SqlVitals/Desktop/SqlVitals.Desktop.csproj` (and the version in this wiki's Home banner and footer). Merge it.
 2. **Tag the merge commit on `main` and push the tag:**
 
    ```powershell
@@ -127,7 +127,7 @@ Releases are **unsigned** for now. Code signing and an in-app update check are t
 - Open a PR to `main`. CI must pass, and reviewers can download the PR's Setup from the run's artifacts.
 - Squash-merge titles follow `<Title> (#<issue>) (#<PR>)`.
 - Bump `<Version>` in `SqlVitals.Desktop.csproj` when a change ships a feature. It reaches users when that version is tagged (see [Release a new version](#release-a-new-version)).
-- Update the README (and this wiki) when behaviour users see changes.
+- Document what users see in this wiki: a feature's page, the sidebar, Home's feature map and the reference pages it touches. The README stays a short front page (what SqlVitals is, features in a line each, getting started, how it compares, links here); only touch it when one of those changes.
 - Put pure logic in **Engine** and cover it with tests. Script generators, `RowFilter`, `DelimitedText`, `QueryRegressionDetector`, `HistoryDetailTracker`, `SpTraceXmlParser` and `ProcedureStatsDelta` are all database-free and unit-tested. Keep the WPF layer thin.
 
 ---
@@ -287,7 +287,7 @@ Then add a description for it to the `_descriptions` dictionary in `ExportPage.x
 
 ### 8. Test and document
 
-Add unit tests for any pure logic, run `dotnet test`, and add the screen to the README's *Navigation & Pages* table and to this wiki.
+Add unit tests for any pure logic, run `dotnet test`, and document the screen in this wiki (its own page, the sidebar, [Home](Home)'s feature map, and [Architecture](Architecture)'s main flows).
 
 ---
 
