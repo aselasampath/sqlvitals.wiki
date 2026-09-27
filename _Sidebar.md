@@ -13,6 +13,7 @@
 - [Backups](Backups)
 - [File I/O](File-IO)
 - [Configuration Checks](Configuration-Checks)
+- [Security Audit](Security-Audit)
 - [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring)
 - [Alerts](Alerts)
 - [Notifications and Tray](Notifications-and-Tray)

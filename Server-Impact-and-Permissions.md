@@ -23,6 +23,7 @@
 | **Backups** | A user opens the page, presses Refresh or Apply | On demand, no timer | One query: `msdb.dbo.backupset` read once (newest full, differential and log per database), `backupmediafamily`, `sys.databases`, `sys.database_recovery_status`; up to 500 `backupset` rows when a database is selected; **active connection only** |
 | **File I/O** | The File I/O page is open (not paused), or a user presses Refresh | The page's interval: 5 s to 1 min, 10 s by default | Two light queries per reading: `sys.dm_os_sys_info` (start time) and `sys.dm_io_virtual_file_stats` with `sys.master_files`; `sys.dm_os_volume_stats` once per file; **active connection only**, stops when the page is left |
 | **Config Checks** | A user opens the page, presses Check again or Refresh | On demand, no timer | A handful of light catalog queries: `sys.configurations`, `sys.databases`, `tempdb.sys.database_files`, and `sys.dm_os_schedulers`, `sys.dm_os_nodes`, `sys.dm_os_sys_info` for the processors and memory; **active connection only** |
+| **Security Audit** | A user opens the page, presses Audit again or Refresh | On demand, no timer | Light catalog queries: `sys.server_principals`, `sys.server_role_members`, `sys.server_permissions`, `sys.sql_logins`, `sys.databases`, and `sys.database_principals` once per database for orphaned users; **active connection only** |
 | **Deadlocks** | A user opens the page or presses Refresh | On demand, no timer | Reads the existing **system_health** session: its `.xel` files through `sys.fn_xe_file_target_read_file`, filtered to `xml_deadlock_report` on the server, or its ring buffer. Creates nothing; timeout raised to 2 min |
 | **SP Trace** | A user presses Start | Poll interval chosen by the user | Extended Events session, or `sys.dm_exec_procedure_stats` |
 
@@ -58,6 +59,7 @@ The most expensive reads, worth knowing on very large servers:
 | Agent Jobs | `SELECT` on msdb's job tables (sysadmin has it) | ➖ no SQL Server Agent |
 | Backups | `SELECT` on `msdb.dbo.backupset` and `backupmediafamily` (sysadmin has it) | ➖ Azure takes the backups; none are in msdb |
 | Config Checks | `VIEW SERVER STATE` for the processors and memory; without it those checks are partly *Not checked* | Nothing extra |
+| Security Audit | `VIEW ANY DEFINITION` to list the sysadmin members and orphaned users; without it those two show *Not checked* | ➖ not available (no sysadmin, sa or TRUSTWORTHY; the button is disabled) |
 
 ```sql
 -- Minimum: every screen (SP Trace in fallback mode)
@@ -104,6 +106,16 @@ GRANT SELECT ON dbo.backupmediafamily TO [sqlvitals_login];
 
 It also reads `sys.databases` and `sys.database_recovery_status`, which every login can see for the databases it can see. This is read-only: the login can't take, restore or delete a backup.
 
+### Security Audit
+
+The [Security Audit](Security-Audit) reads logins, role members and each database's users. A login without `VIEW ANY DEFINITION` sees only itself and a few system principals, so the page lists the sysadmin members and orphaned users only when it has it (sysadmin does):
+
+```sql
+GRANT VIEW ANY DEFINITION TO [sqlvitals_login];   -- SQL Server / MI
+```
+
+It shows the definitions of logins, users, roles and objects, but no data, and changes nothing. The sa login and TRUSTWORTHY are checked without it. Orphaned users are looked for only in databases the login can open.
+
 Some screens read database-scoped views (Index Health, Stale Stats, Query Store, DB Storage → Top Tables) for the **connection's database**. The login needs to be able to connect to that database.
 
 **Check what a login has:**
@@ -131,6 +143,7 @@ SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DATABASE STATE')          
 | Backups (msdb backup history) | ✅ | ✅ | ➖ not available (Azure backs up by itself; the button is disabled) |
 | File I/O (`sys.dm_io_virtual_file_stats`) | ✅ Every database | ✅ Every database | ⚠️ The current database's files only; no volumes |
 | Config Checks | ✅ | ✅ (compatibility level held to the highest level in use) | ⚠️ This database's MAXDOP, auto-shrink, page verify and compatibility level only |
+| Security Audit | ✅ | ✅ (Microsoft Entra logins and groups too) | ➖ not available (the button is disabled) |
 | Index `ONLINE = ON` in scripts | Enterprise / Developer | ✅ | ✅ |
 
 The edition is detected at runtime with `SERVERPROPERTY('EngineEdition')` (5 = Azure SQL Database, 8 = Managed Instance), and queries switch automatically.

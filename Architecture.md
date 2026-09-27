@@ -20,13 +20,15 @@ SqlVitals is a **WPF desktop app (.NET 8)** that queries SQL Server DMVs **direc
                                  │ project reference (no HTTP)
 ┌────────────────────────────────▼──────────────── SqlVitals.Engine (net8.0 library) ───────────────┐
 │  Repositories/  WaitStatsRepository, SpTrace-, TempDb-, PlanCacheHealth-, History-, Configuration-,│
-│                 QueryRegression-, Deadlock-, AgentJob-, Backup-, FileIo- ── base: BaseRepository   │
+│                 QueryRegression-, Deadlock-, AgentJob-, Backup-, FileIo-, SecurityAudit-           │
+│                 ── base: BaseRepository                                                            │
 │  Monitoring/    LiveMetricSample, HealthRules, HealthThresholds, HealthScore, BlockingChains       │
 │  Deadlocks/     DeadlockReportParser → DeadlockReport, DeadlockPatterns                            │
 │  AgentJobs/     AgentJob, AgentJobHistory (runs and steps), MsdbTime                               │
 │  Backups/       DatabaseBackup (RPO warnings, recovery point), BackupRpo, BackupHistoryEntry       │
 │  FileIo/        FileIoTracker (readings) → FileLatencyList (per file, per volume), thresholds      │
 │  ConfigChecks/  ConfigurationChecks: Pass / Warn, recommended values, fix scripts                  │
+│  Security/      SecurityAudit: Risk / Review / Pass, the risk explained, fix scripts               │
 │  History/       HistoryRecorder → HistoryWriter → HistoryStore (SQLite)   HistoryReader            │
 │  Alerts/        AlertTracker, Alert, AlertSettings, AlertNotification                               │
 │  ExecutionPlans/ ShowplanParser → ExecutionPlan, PlanTreeLayout                                     │
@@ -133,6 +135,10 @@ MonitoringManager ─ one MonitoringSession per connection with "Monitor in back
 
 `ConfigChecksPage` → `ConfigurationRepository.GetConfigurationChecksAsync` (the edition and version, `sys.databases`; then on SQL Server and Managed Instance `sys.configurations`, the processors and NUMA nodes from `sys.dm_os_schedulers` and `sys.dm_os_nodes` and the memory from `sys.dm_os_sys_info` when `VIEW SERVER STATE` allows, and `tempdb.sys.database_files`; on Azure SQL Database the `MAXDOP` database scoped configuration) → `ConfigurationChecks.Run` (Engine, pure: Pass, Warn or Not checked per check, the recommended values for this server's processors and memory, explanations and fix scripts) → sorted with the warnings first. Nothing is saved and nothing runs in the background. See [Configuration Checks](Configuration-Checks#under-the-hood).
 
+### 14. Security audit
+
+`SecurityAuditPage` → `SecurityAuditRepository.GetSecurityAuditAsync` (the edition, whether only Windows logins are accepted and whether the login has `VIEW ANY DEFINITION`; the sa login by SID; `sys.databases` for TRUSTWORTHY and each owner; with `VIEW ANY DEFINITION`, the sysadmin members and CONTROL SERVER grants, and one query per online database for SQL users whose SID has no login) → `SecurityAudit.Run` (Engine, pure: Risk, Review, Pass or Not checked per finding, explanations and fix scripts; Windows' well-known accounts recognised by SID) → sorted with the risks first. Nothing is saved and nothing runs in the background. Azure SQL Database is left out. See [Security Audit](Security-Audit#under-the-hood).
+
 ## Data access conventions
 
 ### BaseRepository wrappers
@@ -175,6 +181,7 @@ There are **no `.sql` files**. Each query is a C# raw string literal (`"""…"""
 | Backups | `msdb.dbo.backupset`, `backupmediafamily`; `sys.databases`, `sys.database_recovery_status`; worked out by `Engine/Backups` |
 | File I/O | `sys.dm_io_virtual_file_stats`, `sys.master_files` (`sys.database_files` on Azure SQL Database), `sys.dm_os_volume_stats`, `sys.dm_os_sys_info`; latency worked out by `Engine/FileIo` from the change between readings |
 | Config Checks | `sys.configurations`, `sys.dm_os_schedulers`, `sys.dm_os_nodes`, `sys.dm_os_sys_info`, `tempdb.sys.database_files`, `sys.databases`; `sys.database_scoped_configurations` on Azure SQL Database; checked by `Engine/ConfigChecks` |
+| Security Audit | `sys.server_principals` (sa by `sid = 0x01`), `sys.server_role_members`, `sys.server_permissions` (CONTROL SERVER), `sys.sql_logins`, `sys.databases` (`is_trustworthy_on`, owner), `<db>.sys.database_principals` and `sys.schemas` per database; audited by `Engine/Security` |
 | Agent Jobs | `msdb.dbo.sysjobs`, `sysjobhistory`, `sysjobactivity`, `syssessions`, `sysjobschedules`, `sysschedules`, `syscategories`; `sys.dm_server_services`, `sys.configurations` (`Agent XPs`); worked out by `Engine/AgentJobs` |
 | TempDB | `sys.dm_db_session_space_usage`, `sys.master_files` |
 | Memory | `sys.dm_exec_query_memory_grants`, `sys.dm_os_memory_clerks`, `sys.dm_os_sys_memory`, `sys.dm_os_process_memory` |

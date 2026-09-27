@@ -9,6 +9,7 @@ Step-by-step guides for common situations. You don't need to know which screen t
 - [Are my backups meeting the RPO?](#are-my-backups-meeting-the-rpo)
 - [Is the storage slow?](#is-the-storage-slow)
 - [Is this server set up right?](#is-this-server-set-up-right)
+- [Who has the keys to this server?](#who-has-the-keys-to-this-server)
 - [Something happened overnight](#something-happened-overnight)
 - [A query got slower after a release](#a-query-got-slower-after-a-release)
 - [Is today normal?](#is-today-normal)
@@ -100,6 +101,17 @@ This is usually **blocking**.
 4. **Auto-shrink** and **Page verify** are safe to fix at any time.
 5. **Compatibility level** changes query plans: turn Query Store on first and change it at a quiet time; watch [Query Regressions](Query-Regressions) afterwards.
 6. **📝 Script the warnings** gives one script for all of them: review it, run the parts you agree with, then press **↻ Check again**. See [Configuration Checks → Reading it](Configuration-Checks#reading-it).
+
+## Who has the keys to this server?
+
+*You've taken over a server, a security review is coming, or a database was just restored from another server.*
+
+1. Open **🔒 Security Audit**. Risks are at the top, red. If an amber line says the login can't see everything, ask for `VIEW ANY DEFINITION`.
+2. **sa login**: if it's enabled, find what signs in as it, give that its own login, then disable sa.
+3. **sysadmin members**: every risk is a whole group of people or a password login with the keys to the server. Replace a local group with a group of the DBAs; give an application's login only what it uses. Then **Review** the rest: does each person and group still need it?
+4. **TRUSTWORTHY**: for each database, find what needs it (CLR assemblies, cross-database code), sign that with a certificate, then turn it off.
+5. **Orphaned users**: after a restore from another server, copy the logins with their SIDs; remap a user to a login of its name; drop the users nobody needs.
+6. **📝 Script the risks** gives one script for all of them: review it, run the parts you agree with, then press **↻ Audit again**. See [Security Audit → Reading it](Security-Audit#reading-it).
 
 ## Something happened overnight
 

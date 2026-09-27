@@ -16,6 +16,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **Collector** | SqlVitals' background task that reads Live Metrics for one connection at an interval. |
 | **Compatibility level** | A database setting that decides which SQL Server version's query optimizer and T-SQL behaviour it gets: 160 for SQL Server 2022, 150 for 2019. An upgraded database keeps its old level until it's changed. |
 | **Connection** | A saved server and database in SqlVitals. |
+| **CONTROL SERVER** | A server permission that gives almost everything **sysadmin** does. The [Security Audit](Security-Audit) lists who holds it alongside the sysadmin members. |
 | **CONVERT_IMPLICIT** | SQL Server converting one data type to another in a comparison. It can prevent index seeks. |
 | **Cost threshold for parallelism** | The estimated query cost above which SQL Server considers a parallel plan. The default of 5 is widely considered too low; 50 is a common starting point. See [Configuration Checks](Configuration-Checks). |
 | **CXPACKET / CXCONSUMER** | Waits from parallel queries coordinating their threads |
@@ -45,6 +46,7 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **msdb** | The system database where SQL Server Agent keeps its jobs, schedules and job history, and where SQL Server records every backup (`backupset`). The [Agent Jobs](Agent-Jobs) and [Backups](Backups) pages read it. |
 | **NOLOCK / READ UNCOMMITTED** | Reading without waiting for locks. SqlVitals reads diagnostic views this way so it never gets blocked itself. |
 | **NUMA node** | A group of processors with their own memory. Queries run best within one node, which is why the recommended MAXDOP depends on the processors per node. |
+| **Orphaned user** | A SQL user in a database whose SID matches no login on the server, usually left by restoring the database on another server or dropping its login. See [Security Audit](Security-Audit#orphaned-users). |
 | **Page life expectancy (PLE)** | Seconds a data page is expected to stay in memory. Low or quickly falling = memory pressure. |
 | **Page verify** | How a database detects damaged pages. **CHECKSUM** (the default since SQL Server 2005) checks every page as it's read; TORN_PAGE_DETECTION and NONE catch little or nothing. |
 | **Parameter sniffing** | A plan compiled for one parameter value, reused for very different values |
@@ -58,12 +60,17 @@ Plain-language definitions of the terms used in SqlVitals and this wiki.
 | **REORGANIZE / REBUILD** | Index maintenance. Reorganize is light and always online. Rebuild recreates the index and is thorough but heavier. |
 | **Resource wait** | The part of a wait spent waiting for the resource itself (disk, lock, memory) |
 | **RPO (recovery point objective)** | How much work, measured in time, you can afford to lose if a database has to be restored. Met by taking backups at least that often. See [Backups](Backups). |
+| **sa** | SQL Server's built-in administrator login: always sysadmin and known to every attacker, so it's best disabled. Found by its SID, `0x01`, even when renamed. |
+| **SID** | *Security identifier*: the number that ties a database user to its login, and identifies a Windows account whatever its name. |
 | **Signal wait** | The part of a wait spent waiting for a CPU after the resource became available. A high share means CPU pressure. |
 | **SPID / session ID** | The number identifying a connection on the server |
 | **SQL Server Agent** | The Windows service that runs scheduled **jobs** (backups, maintenance, ETL), each made of one or more **steps**. Not in Express or Azure SQL Database. See [Agent Jobs](Agent-Jobs). |
 | **SSMS** | SQL Server Management Studio, Microsoft's free management tool |
 | **Statistics** | Data-distribution summaries the optimizer uses to estimate row counts. **Stale** = many changes since the last update. |
+| **sysadmin** | The fixed server role whose members can do anything on the server. See [Security Audit](Security-Audit#sysadmin-members). |
 | **system_health** | An Extended Events session every SQL Server runs from the start. Among other things it records every deadlock, which is where the [Deadlocks](Deadlocks) page reads them. |
 | **TempDB** | SQL Server's shared scratch database for temp tables, sorts, hashes and versioning |
+| **TRUSTWORTHY** | A database setting that lets code in the database act outside it with its owner's permissions. With a sysadmin owner, db_owner in that database can become sysadmin. OFF except for msdb. |
+| **VIEW ANY DEFINITION** | A server permission to see the definitions of every login, user, role and object, but no data. The [Security Audit](Security-Audit) needs it to list sysadmin members and orphaned users. |
 | **VIEW SERVER STATE** | The permission needed to read server-level DMVs. On Azure SQL Database the equivalent is `VIEW DATABASE STATE`. |
 | **Wait / wait type** | A reason a task couldn't continue, and how long it waited. See [Wait Statistics](Wait-Statistics). |
