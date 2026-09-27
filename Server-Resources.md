@@ -35,6 +35,8 @@ A session with large **Internal KB** is usually one query sorting or hashing a l
 
 **Cards** at the top: Physical Memory, SQL Server Memory, Target Memory, Buffer Pool, Plan Cache, Available Physical, Page File, **System Memory State** and Memory Model.
 
+**Memory Model** is how SQL Server allocates memory: `CONVENTIONAL`, `LOCK_PAGES` (the service account has *Lock pages in memory*) or `LARGE_PAGES`. It shows **N/A** on Azure SQL Database and on builds that don't report it, such as SQL Server 2016 RTM and 2012 before SP4.
+
 Three views:
 
 | View | Shows |
@@ -99,10 +101,11 @@ Counters include batch requests, compilations, lock waits and timeouts, log flus
 | Screen | Source |
 |---|---|
 | TempDB | `sys.dm_db_session_space_usage` joined to `sys.dm_exec_sessions` / `_requests`; file sizes from `sys.master_files` and TempDB performance counters (`TempDbRepository`) |
-| Memory Grants | `sys.dm_os_sys_memory`, `sys.dm_os_process_memory`, `sys.dm_os_memory_clerks`, `sys.dm_exec_query_memory_grants`, memory manager counters |
+| Memory Grants | `sys.dm_os_sys_info`, `sys.dm_os_sys_memory`, `sys.dm_os_process_memory`, `sys.dm_os_memory_clerks`, `sys.dm_exec_query_memory_grants`, memory manager counters |
 | DB Storage | `sys.master_files`, `sys.databases`, `sys.configurations`, `sys.database_files`, `sys.partitions` + `sys.allocation_units` (top tables) |
 | App Connections | `sys.dm_exec_sessions` / `sys.dm_exec_requests` grouped by `program_name` |
 | Perfmon | `sys.dm_os_performance_counters` |
 
 - **Azure SQL Database** (`SERVERPROPERTY('EngineEdition') = 5`) blocks `sys.master_files`, cross-database `tempdb.sys.database_files` and `sys.configurations`. `GetDatabaseStorageAsync` detects the edition and switches to database-scoped queries (`sys.database_files`, `sys.database_scoped_configurations`), skipping TempDB files.
+- **Memory model** is `sys.dm_os_sys_info.sql_memory_model_desc`, which arrived in a service pack (2012 SP4 and 2016 SP1, per Microsoft's docs), so the major version can't tell whether it exists. `GetMemorySnapshotAsync` first asks `sys.all_columns` whether the column is there and names it only if it is; naming a missing column fails the whole query with error 207. Before 0.43.1 it asked for `memory_model_desc`, a column no version has, and the page failed on every SQL Server 2016 or later.
 - **Perfmon history** comes from the `counter_values` table, recorded from version 0.30. Per-second counters are stored as rates over the snapshot interval; zeros aren't stored.
