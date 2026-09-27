@@ -116,4 +116,6 @@ See [Execution Plans](Execution-Plans) for how to read the diagram.
 
 - These run **on demand** against the active connection only, never in the background. Plan-XML searches are the heaviest queries SqlVitals runs; on a server with a very large plan cache they may need a longer **Command timeout** (Settings).
 - The live tabs depend on lightweight query profiling, which is on by default from SQL Server 2019 and in Azure SQL. On older versions they may be empty.
+- The live tabs read `estimate_row_count` and `row_count` from `sys.dm_exec_query_profiles`. A parallel node has one row per thread: Cardinality Misestimates sums them into one row per node, and Skewed Parallelism compares the worker threads (thread 0, the coordinator, is left out). Before 0.43.2 both asked for `estimated_row_count` and `actual_row_count`, columns no version has, so the whole page failed with error 207.
+- Only the summary and Multi-Plan Queries are required. If Key / RID Lookups, a live tab or Plan Guides hits a missing column or object (error 207 or 208), that tab is left empty and the rest of the page still loads. Query Store does the same when its catalog views don't exist (SQL Server 2014 and earlier).
 - SQL lives in `WaitStatsRepository.cs` and `PlanCacheHealthRepository.cs` as raw string literals. See [Architecture](Architecture#where-the-sql-lives).
