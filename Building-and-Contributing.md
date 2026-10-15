@@ -4,10 +4,10 @@
 
 ## Prerequisites
 
-- **.NET SDK 9.0.200 or later** (.NET 10 works too). The projects target .NET 8, but the `.slnx` solution format needs a 9.0.200+ SDK. With only the .NET 8 SDK, build projects one by one, as CI does: `dotnet build SqlVitals\Desktop`.
+- **.NET 10 SDK**. The app, Engine and their tests target .NET 10 (#163); CI builds with the 10.0 SDK.
 - **Windows 10/11**. WPF is Windows-only, and the Installer tests run on .NET Framework 4.7.2.
 - A SQL Server or Azure SQL to point at, with `VIEW SERVER STATE` / `VIEW DATABASE STATE`.
-- Optional: **Visual Studio 2022 17.14+** (for `.slnx`).
+- Optional: **Visual Studio 2026** (Visual Studio 2022 can't target .NET 10).
 
 ## Build, test, run
 
@@ -15,44 +15,83 @@
 git clone https://github.com/aselasampath/sqlvitals.git
 cd sqlvitals
 
-dotnet build SqlVitalsDashboard.slnx     # all five projects
-dotnet test                              # Engine.Tests + Installer.Tests
+dotnet build SqlVitals.slnx              # all seven projects
+dotnet test                              # Engine.Tests + Desktop.Tests + Installer.Tests
+                                         # (+ Engine.IntegrationTests, skipped without a server)
 dotnet run --project SqlVitals\Desktop   # start the app
 ```
 
-A few `NU1701` warnings from LiveCharts' SkiaSharp/OpenTK dependencies are expected and harmless.
+**A warning fails the build** (#164). `Directory.Build.props` sets `TreatWarningsAsErrors`, `AnalysisLevel` *latest-recommended* (the .NET code-quality analyzers) and `EnforceCodeStyleInBuild` for every project, and `.editorconfig` holds the code style. When the build stops on a warning:
+
+- **Fix it.** Most have a quick fix (Ctrl+. in Visual Studio).
+- **Or suppress that one finding, next to the code, with the reason:** `[SuppressMessage("Design", "CA1001", Justification = "…")]` on the member, or `#pragma warning disable` / `restore` around the line with a comment. Never in a project file or for the whole codebase.
+- `.editorconfig` turns a rule down only when it doesn't fit a whole kind of code, and says why: underscores in test names (`Method_Scenario_Result`), and CA1859's concrete types, which would replace the read-only interfaces the code keeps on purpose. Style rules the code doesn't follow everywhere yet (braces, `var`, expression bodies, collection expressions, primary constructors) are suggestions: the IDE hints, the build doesn't stop.
+- The two LiveCharts projects (Desktop and Desktop.Tests) set `NoWarn` for `NU1701`: SkiaSharp.Views.WPF and OpenTK only ship .NET Framework builds, and they run fine on .NET 10.
+- NuGet's vulnerability warnings (`NU1901`–`NU1904`) stay warnings: an advisory against a dependency shows in the build, but doesn't stop an unrelated fix from shipping. Update the package in its own PR.
+
+**Coverage**, as CI measures it:
+
+```powershell
+.\.github\scripts\Test-WithCoverage.ps1    # all three test projects, with coverlet
+# artifacts\coverage\report\SummaryGithub.md: line and branch coverage per class
+```
 
 One test project at a time:
 
 ```powershell
 dotnet test SqlVitals\Engine.Tests
+dotnet test SqlVitals\Desktop.Tests      # the app's services; Windows only (WPF, DPAPI)
 dotnet test SqlVitals\Installer.Tests
 ```
+
+### Against a real SQL Server
+
+`Engine.IntegrationTests` (#46) runs every repository method against a SQL Server: the queries, and the C# that maps their rows, so a column of another type than the code reads fails too. Without a server its tests are skipped. Give it one where the login is **sysadmin**, on a machine you can throw away, such as a container:
+
+```powershell
+docker run -d --name sqlvitals-sql -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer `
+  -e MSSQL_AGENT_ENABLED=true -e "MSSQL_SA_PASSWORD=Your-Strong-Pa55" mcr.microsoft.com/mssql/server:2022-latest
+$env:SQLVITALS_TEST_SERVER = "Server=localhost,1433;User ID=sa;Password=Your-Strong-Pa55;TrustServerCertificate=True"
+dotnet test SqlVitals\Engine.IntegrationTests
+```
+
+The fixture (`SqlServerFixture`) drops and creates the **SqlVitalsIT** database (`Setup/Database.sql`: tables, procedures, Query Store, a plan guide, an orphaned user, a full, differential and log backup), runs a workload, forces a plan, makes a deadlock, creates and runs two Agent jobs (`Setup/AgentJobs.sql`, only where Agent runs), and holds a blocking chain open until the tests end. It leaves the database, the jobs and the backup files behind; the next run replaces them.
+
+- `RepositoryCoverageTests` fails for a method of `IWaitStatsRepository` that no test names in a `[Covers(...)]`, and runs without a server.
+- `AzureSqlDatabasePathTests` tells the repositories the server is Azure SQL Database (through the `ServerCapabilitiesCache` they share) and runs the Azure queries that SQL Server can run too. The Azure-only DMVs (`sys.dm_db_wait_stats`, `sys.dm_db_resource_stats`) and database-scoped event sessions are covered by `SqlParseTests` only.
+- On GitHub Actions a missing `SQLVITALS_TEST_SERVER` fails the tests rather than skipping them.
 
 **Rebuild while the app is running** (otherwise the build fails with *file locked*). Closing the window doesn't exit SqlVitals by default: it keeps running in the notification area. Choose **Exit** from its icon's menu, or:
 
 ```powershell
 Get-Process -Name "SqlVitals.Desktop" -ErrorAction SilentlyContinue | Stop-Process -Force
 dotnet build SqlVitals\Desktop --nologo
-Start-Process "SqlVitals\Desktop\bin\Debug\net8.0-windows\SqlVitals.Desktop.exe"
+Start-Process "SqlVitals\Desktop\bin\Debug\net10.0-windows\SqlVitals.Desktop.exe"
 ```
 
-**Visual Studio:** open `SqlVitalsDashboard.slnx`, set `SqlVitals.Desktop` as the startup project, press **F5**.
+**Visual Studio:** open `SqlVitals.slnx`, set `SqlVitals.Desktop` as the startup project, press **F5**.
 
 **Only one SqlVitals runs per Windows session**, whichever exe it is. If an installed copy is running (perhaps hidden in the notification area), starting your dev build just brings the installed copy to the front and exits. Exit the installed copy first. They share `settings.dat` and `history.db`, which is why they can't run side by side.
 
 ## Repository layout
 
 ```text
-SqlVitalsDashboard.slnx
-.github/workflows/pr-setup.yml   CI: tests + Setup build on every PR to main
+SqlVitals.slnx
+.github/workflows/pr-setup.yml   CI: tests + coverage + Setup build on every PR to main
 .github/workflows/release.yml    Release: tag vX.Y.Z → tests, Setup build, GitHub Release
-TODO/wait-stats-ui/              Parked React UI (not in the solution)
+.github/workflows/sql-integration.yml   The repositories' SQL against SQL Server 2017–2025 (Linux containers)
+.github/scripts/Test-WithCoverage.ps1   Both workflows' test step: tests, coverlet, ReportGenerator
+Directory.Build.props            Build rules for every project: warnings are errors, analyzers on
+.editorconfig                    Code style; which rules fail the build
 SqlVitals/
-  Desktop/          WPF app: Pages/, Controls/, Windows/, Helpers/, Services/, Styles/
+  Desktop/          WPF app: Pages/, ViewModels/, Controls/, Windows/, Helpers/, Services/, Styles/
+                    (+ appsettings.json)
   Engine/           Models/, Repositories/, History/, Regressions/, Scripting/, Export/,
-                    Filtering/, Monitoring/, Errors/, Controllers/ (+ appsettings.json)
+                    Filtering/, Monitoring/, Errors/ (a class library)
   Engine.Tests/     xUnit
+  Engine.IntegrationTests/   xUnit against a real SQL Server (SQLVITALS_TEST_SERVER)
+  Desktop.Tests/    xUnit for the app's services (settings file, monitoring), pages,
+                    and the MVVM guard tests over the app's sources
   Installer/        Setup wizard: Core/ (logic, no WPF), Views/, Build-Installer.ps1
   Installer.Tests/  xUnit for Installer/Core
   Branding/         Icon sources + Build-Icon.ps1
@@ -78,12 +117,15 @@ The script publishes `SqlVitals.Desktop` **self-contained** for win-x64 and zips
 `.github/workflows/pr-setup.yml` runs on every pull request to `main` (opened, pushed to, reopened, ready for review) on `windows-latest`:
 
 1. Reads the version from the Desktop `.csproj`.
-2. Runs `Installer.Tests`, then `Engine.Tests` (Release).
-3. Builds an **unsigned** Setup and portable zip with `Build-Installer.ps1`.
-4. Posts the file names, sizes, SHA-256 hashes and commit to the run summary.
-5. Uploads `SqlVitals-Setup-<version>-pr<N>` and `SqlVitals-<version>-win-x64-portable-pr<N>` as artifacts, kept for **14 days** (Actions tab → run → *Artifacts*).
+2. Runs `Installer.Tests`, `Engine.Tests`, then `Desktop.Tests` (Release) with coverlet, through `.github/scripts/Test-WithCoverage.ps1`. A build warning fails this step.
+3. Posts the coverage, line and branch per assembly, as a comment on the PR, and updates that same comment on every later run. The run summary lists every class. Nothing fails on a low number yet.
+4. Builds an **unsigned** Setup and portable zip with `Build-Installer.ps1`.
+5. Posts the file names, sizes, SHA-256 hashes and commit to the run summary.
+6. Uploads `SqlVitals-Setup-<version>-pr<N>` and `SqlVitals-<version>-win-x64-portable-pr<N>` as artifacts, kept for **14 days** (Actions tab → run → *Artifacts*).
 
 A new push cancels the build still running for the previous one. PR builds are unsigned, so Windows SmartScreen may ask to confirm (*More info → Run anyway*).
+
+`.github/workflows/sql-integration.yml` (#46) runs on the same pull requests, on pushes to `main` and on version tags, on `ubuntu-latest`: one job per SQL Server version, **2017, 2019, 2022 and 2025**, each with that version's container (Developer edition, Agent on) as a service, running `Engine.IntegrationTests` (see [Against a real SQL Server](#against-a-real-sql-server)). A version's failure doesn't cancel the others, and its test results are uploaded as an artifact. Each job takes about a minute and a half.
 
 ## Release a new version
 
@@ -105,7 +147,7 @@ Releases are built by `.github/workflows/release.yml` when a version tag is push
 What the workflow does:
 
 1. Checks that the tag is `v` + `<Version>`. If it isn't, it stops before building anything, so the tag, the Setup file name and the version in *Settings → Apps* always agree.
-2. Runs `Installer.Tests` and `Engine.Tests` (Release).
+2. Runs `Installer.Tests`, `Engine.Tests` and `Desktop.Tests` (Release) with coverage, which goes to the run summary.
 3. Builds Setup and the portable zip with `Build-Installer.ps1`.
 4. Uploads `SqlVitals-Setup-<version>` (the `.exe` and `.sha256`) and `SqlVitals-<version>-win-x64-portable` (the `.zip` and `.sha256`) as run artifacts, kept for **90 days**.
 5. Creates the GitHub Release **as a draft**, titled *SqlVitals &lt;version&gt;*, with install and portable sections (each with its SHA-256) followed by notes generated from the PRs merged since the previous tag. It attaches all four files and checks that each arrived at full size.
@@ -126,9 +168,12 @@ Releases are **unsigned** for now. Code signing and an in-app update check are t
 
 - Work is tracked in [issues](https://github.com/aselasampath/sqlvitals/issues). Branches are named `<issue>-<short-slug>`, e.g. `33-configure-health-thresholds-in-settings`.
 - Open a PR to `main`. CI must pass, and reviewers can download the PR's Setup from the run's artifacts.
+- **Keep a PR under about 800 changed lines** (added plus removed). Split bigger work into PRs that each build and pass on their own, for example the plumbing first and the screens that use it next. A mechanical change (a rename, a reformat) can go over if it's in a PR of its own.
+- **Review before merging:** a person, or a `/code-review` pass in Claude Code. Fix what it confirms, with a test, and list the findings in the PR.
 - Squash-merge titles follow `<Title> (#<issue>) (#<PR>)`.
 - Bump `<Version>` in `SqlVitals.Desktop.csproj` when a change ships a feature. It reaches users when that version is tagged (see [Release a new version](#release-a-new-version)).
 - Document what users see in this wiki: a feature's page, the sidebar, Home's feature map and the reference pages it touches. The README stays a short front page (what SqlVitals is, features in a line each, getting started, how it compares, links here); only touch it when one of those changes.
+- Follow the MVVM rules in [Architecture](Architecture#mvvm). `MvvmGuardTests` names the file and line of a new offence. It also fails an allowlist entry that no longer offends, so when you move a page to its view model, take the page off the allowlists in the same PR.
 - Put pure logic in **Engine** and cover it with tests. Script generators, `RowFilter`, `DelimitedText`, `QueryRegressionDetector`, `HistoryDetailTracker`, `SpTraceXmlParser` and `ProcedureStatsDelta` are all database-free and unit-tested. Keep the WPF layer thin.
 
 ---
@@ -155,37 +200,43 @@ public record YourFeatureRow(
 
 ### 3. Add the interface method
 
-`SqlVitals/Engine/Repositories/IWaitStatsRepository.cs`:
+Add it to its area's interface, for example `SqlVitals/Engine/Repositories/IIndexRepository.cs`, and hand it on in `WaitStatsRepository.cs` (`=> _indexes.GetYourFeatureAsync();`). A feature that is an area of its own gets its own `IYourFeatureRepository` and `YourFeatureRepository`: add the interface to `IWaitStatsRepository`'s list and a field to `WaitStatsRepository`. The tests don't build until `Desktop.Tests/Fakes/FakeRepository.cs` has the method too: a property with its parameters and return type, and the method calling it, as for the others.
 
 ```csharp
 Task<IEnumerable<YourFeatureRow>> GetYourFeatureAsync();
 ```
 
-### 4. Implement it
+### 4. Write the query and implement it
 
-In `WaitStatsRepository.cs`:
+The query is a file of its own, `SqlVitals/Engine/Sql/Index/YourFeature.sql` (the folder is the repository's area), which the build embeds:
+
+```sql
+SELECT some_column AS SomeColumn,
+       another_col AS AnotherColumn,
+       CAST(value_pages * 8.0 / 1024 AS DECIMAL(18,2)) AS ValueMB
+FROM sys.some_dmv
+ORDER BY ValueMB DESC
+```
+
+In `IndexRepository.cs`:
 
 ```csharp
 // ── Your feature ──────────────────────────────────────────────────
 public async Task<IEnumerable<YourFeatureRow>> GetYourFeatureAsync()
 {
-    const string sql = """
-        SELECT some_column AS SomeColumn,
-               another_col AS AnotherColumn,
-               CAST(value_pages * 8.0 / 1024 AS DECIMAL(18,2)) AS ValueMB
-        FROM sys.some_dmv
-        ORDER BY ValueMB DESC
-        """;
-
     using var conn = CreateConnection();
-    return (await Q(conn, sql)).Select(r => new YourFeatureRow(
+    return (await Q(conn, SqlScripts.Get("Index/YourFeature"))).Select(r => new YourFeatureRow(
         (string)r.SomeColumn,
         Convert.ToInt32(r.AnotherColumn),
         Convert.ToDecimal(r.ValueMB)));
 }
 ```
 
+> A part that depends on the server's version is a `/*MARKER*/` in the file, filled with `Replace` (see [Architecture → Where the SQL lives](Architecture#where-the-sql-lives)). `SqlScriptsTests` fails for a name that has no file, and `SqlParseTests` for SQL that doesn't parse under SQL Server 2016's or 2022's grammar.
+>
 > Always `Q(conn, sql)`, never `conn.QueryAsync`. Always `Convert.To*` for numbers, never casts or `?? 0`. See [DBNull-safe mapping](Architecture#dbnull-safe-mapping).
+>
+> Run it against a server in `Engine.IntegrationTests`: a test marked `[SqlServerFact]` and `[Covers(nameof(IIndexRepository.GetYourFeatureAsync))]`, with whatever the query needs to return rows added to `Setup/Database.sql`. `RepositoryCoverageTests` fails until a test covers the method.
 
 ### 5. Create the page
 
@@ -201,7 +252,7 @@ public async Task<IEnumerable<YourFeatureRow>> GetYourFeatureAsync()
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <TextBlock Grid.Row="0" Text="Your Feature" Style="{StaticResource SectionHeader}" />
-        <DataGrid x:Name="MainGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False">
+        <DataGrid x:Name="MainGrid" Grid.Row="1" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" CanUserAddRows="False">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Name"     Binding="{Binding SomeColumn}" Width="200"/>
                 <DataGridTextColumn Header="Value MB" Binding="{Binding ValueMB, StringFormat=N2}" Width="100"/>
@@ -211,56 +262,73 @@ public async Task<IEnumerable<YourFeatureRow>> GetYourFeatureAsync()
 </Page>
 ```
 
-`YourFeaturePage.xaml.cs`:
+The page's view model reads the data. It goes in `SqlVitals/Desktop/ViewModels/Pages/YourFeatureViewModel.cs`, one file named after the page (see [Architecture → MVVM](Architecture#mvvm)):
 
 ```csharp
+using CommunityToolkit.Mvvm.ComponentModel;
 using SqlVitals.Engine.Repositories;
+using SqlVitals.Engine.Verdicts;
+
+namespace SqlVitals.Desktop.ViewModels.Pages;
+
+public sealed partial class YourFeatureViewModel(IWaitStatsRepository repo) : PageViewModel
+{
+    [ObservableProperty]
+    private IReadOnlyList<YourFeatureRow> _rows = [];
+
+    // Run when the page opens, on Refresh and F5, and every RefreshInterval if you set one.
+    protected override async Task LoadAsync(CancellationToken cancel) => Rows = (await repo.GetYourFeatureAsync()).ToList();
+
+    protected override void OnAction(VerdictAction action) { }
+}
+```
+
+`YourFeaturePage.xaml.cs` holds only the view. Page code that uses a repository fails `MvvmGuardTests`:
+
+```csharp
+using SqlVitals.Desktop.ViewModels.Pages;
 
 namespace SqlVitals.Desktop.Pages;
 
-public partial class YourFeaturePage : System.Windows.Controls.Page, IRefreshable
+public partial class YourFeaturePage : System.Windows.Controls.Page, IPageContext
 {
-    private readonly IWaitStatsRepository _repo;
+    public PageKind Kind => PageKind.Snapshot;
 
-    public YourFeaturePage(IWaitStatsRepository repo)
+    internal YourFeatureViewModel ViewModel { get; }
+
+    public YourFeaturePage(YourFeatureViewModel viewModel)
     {
-        _repo = repo;
         InitializeComponent();
-    }
-
-    public async Task RefreshAsync()
-    {
-        MainGrid.ItemsSource = (await _repo.GetYourFeatureAsync()).ToList();
+        ViewModel = viewModel;
     }
 }
 ```
 
-To keep the sort and filter across refreshes, set rows with `DataGridRefresh.SetItemsSource` and add a `GridFilterBox` (see [Working with Grids](Working-with-Grids#under-the-hood)). Use theme brush keys, not hex colours.
+The page factory makes the view model the page's `DataContext` and runs it: it loads when the page opens, reads again on Refresh, and is cancelled when the page is left (see [Architecture → The page lifecycle](Architecture#the-page-lifecycle)).
+
+Bind buttons to `[RelayCommand]` methods, not `Click=`. Add a `GridFilterBox` to filter the grid (see [Working with Grids](Working-with-Grids#under-the-hood)). Replacing `Rows` makes a new collection view, which drops the grid's sort and filter. Until the pilot (#184) settles how a bound grid keeps them, a page that needs them hands the view model's `Rows` to `DataGridRefresh.SetItemsSource` from code-behind instead of binding `ItemsSource`. Use theme brush keys, not hex colours.
 
 ### 6. Wire up navigation
 
-`MainWindow.xaml`, in the sidebar `StackPanel`:
-
-```xml
-<Button x:Name="BtnYourFeature" Tag="YourFeature"
-        Content="✨  Your Feature"
-        Style="{StaticResource NavButton}"
-        Click="Nav_Click" />
-```
-
-`MainWindow.xaml.cs`, in three places:
+The sidebar is built from `Desktop/Services/NavMenu.cs` (#124). Add the page to the group whose question it answers, with an icon no other page uses:
 
 ```csharp
-// 1. The reset array
-foreach (var btn in new[] { ..., BtnYourFeature })
-    btn.Style = (Style)FindResource("NavButton");
-
-// 2. The 'active' switch
-"YourFeature" => BtnYourFeature,
-
-// 3. The 'page' switch
-"YourFeature" => new YourFeaturePage(Repo),
+new("Queries", "Queries", "Which queries cost the most, which got slower, and why?",
+[
+    ...
+    new("YourFeature", "✨", "Your Feature", "Optional tooltip"),
+]),
 ```
+
+Then add its tag to `Desktop/Services/PageCatalog.cs`, and register it in `Desktop/Services/PageRegistrations.cs`, where the page factory finds it:
+
+```csharp
+.AddPage("YourFeature", (_, a) => new YourFeaturePage(new YourFeatureViewModel(a.Repo)), p => p.ViewModel)
+```
+
+`Desktop.Tests/NavMenuTests.cs` lists every page and the groups' layout, so update it too, and `PageFactoryTests` creates every page in `PageCatalog` through the factory. A tag `NavigateTo` is given with no button in `NavMenu` fails a `Debug.Assert`.
+
+If the page has nothing to show on Azure SQL Database, also add it to `PagesAzureSqlLacks` with the reason. Its button is then disabled on such a connection, dimmed and marked **N/A** by the `NavButton` style, with the reason as its tooltip.
 
 ### 7. Add it to Export (optional)
 
@@ -288,7 +356,7 @@ Then add a description for it to the `_descriptions` dictionary in `ExportPage.x
 
 ### 8. Test and document
 
-Add unit tests for any pure logic, run `dotnet test`, and document the screen in this wiki (its own page, the sidebar, [Home](Home)'s feature map, and [Architecture](Architecture)'s main flows).
+Add unit tests for any pure logic and for the view model, run `dotnet test` (the MVVM guard tests run with it), and document the screen in this wiki (its own page, the sidebar, [Home](Home)'s feature map, and [Architecture](Architecture)'s main flows).
 
 ---
 

@@ -24,14 +24,16 @@ That's the average time each read or write took **during that interval**. The av
 
 1. Open **💽 File I/O**. The first reading is taken straight away and lists every file as *Measuring…*. The latency appears with the second reading, one interval later (10 s by default).
 2. The files **over the threshold** come first: **red** at five times the threshold or more, **amber** over it, with the row tinted. Then the rest, then files with no I/O.
-3. The line under the toolbar sums up: *48 files · 3 slower than the threshold (1 of them at 5× or more) · slowest: Sales · Sales_log writes 38.2 ms · 30 with no I/O*.
-4. **Set the thresholds**: *Highlight data files slower than* **20 ms** *and log files slower than* **10 ms**. Type milliseconds (`20`, `2.5`, `15 ms`) and press **✓ Apply** or **Enter**. The readings already taken are graded again at once; nothing is read again. The thresholds are saved and apply to every server.
+3. **The verdict** at the top says it first (from 0.66.0; a summary line under the toolbar before): *3 files are slower than your threshold; Sales · Sales_log writes in 38.2 ms*, amber, or red when one is at five times the threshold or more. It says how many are that slow, and whether a **volume is slow as a whole** (the storage itself) or only one file is. **Show the slow files** lists only those, with the slowest selected and its details in the drawer. With none over, it says so and names the slowest file anyway. While there is only one reading it says *Measuring*. See [The page template](Getting-Started#verdict-first-then-the-detail).
+4. Under **Measuring**, which folds to one line (*The last interval · every 10 s · data files over 20 ms, log files over 10 ms*), **set the thresholds**: *Highlight data files slower than* **20 ms** *and log files slower than* **10 ms**. Type milliseconds (`20`, `2.5`, `15 ms`) and press **✓ Apply** or **Enter**. The readings already taken are graded again at once; nothing is read again. The thresholds are saved and apply to every server.
 5. **Latency over:**
    - **The last interval**: between the two newest readings. What the storage is doing right now; it moves with every reading.
    - **Since the first reading**: since the page opened, or since you pressed **↺ Start over**. Steadier, and it covers a whole workload: press **Start over**, run the report or the batch, and read the result.
-6. **Read every** 5, 10, 15, 30 or 60 seconds (saved). **⏸ Pause** stops reading while you look; the sidebar **Refresh** takes a reading at any time. Reading stops when you leave the page.
-7. **Select a file** for why it's highlighted, how many I/Os that was based on, and its path.
-8. **Show** narrows the list: *Slower than threshold*, *With I/O*, *Data files*, *Log files*.
+6. **Read every** 5, 10, 15, 30 or 60 seconds (saved), beside the title. **Pause** in the top bar stops reading while you look, and **Resume (▶)** starts it again (from 0.66.0; the page had its own **⏸ Pause** before); **Refresh** (F5) takes a reading at any time. Reading stops when you leave the page.
+7. **Select a file** to see in the [details drawer](Working-with-Grids#details-beside-the-grid) why it's highlighted, how many I/Os that was based on, its figures since startup, its volume and its path (from 0.66.0; a line under the grid before).
+8. The list beside the **Files** title narrows it: *Slower than threshold*, *With I/O*, *Data files*, *Log files*.
+
+![File I/O: the verdict names the slow file and its volume, above Measuring, the files and the volumes](images/page-template/file-io.png)
 
 Each row is one file:
 
@@ -52,6 +54,8 @@ The lower grid adds up every file on each volume: total stall over total reads o
 
 - **Several slow files on one volume**: the storage (or the path to it) is the bottleneck.
 - **One slow file on an otherwise fine volume**: that database's workload is asking too much (large scans, a missing index), or it has its own storage.
+
+From 0.76.0 the **Free** column shows each volume's free space and its share: *240 GB (12 %)*. It's the figure the [Disk free](Health-Dot-and-Background-Monitoring#what-is-checked) health check grades, so this page is where that check's evidence opens. It's read at most once a minute; on Azure SQL Database, or where the login can't read it, the column is empty.
 
 The volume comes from `sys.dm_os_volume_stats`, asked once per file. Where that isn't available it's worked out from the file's path: the drive (`D:\`), the share (`\\filer\sql\`), or the folder.
 
@@ -90,14 +94,14 @@ A commit waits for its log write, so **log write latency** is felt by every tran
 
 - **Latency is SQL Server's view**: from when it issued the I/O to when Windows said it was done. It includes queueing in Windows and the storage stack, so it's what queries actually wait for.
 - **Counters reset**: a file's totals went *down* between readings. Its database was taken offline and back, restored, or detached and attached again, which starts its totals from zero. It has no figure until the next reading.
-- **A SQL Server restart** starts every file's totals from zero, so the readings start again, and a line under the toolbar says so.
+- **A SQL Server restart** starts every file's totals from zero, so the readings start again, and a line under **Measuring** says so.
 - **A file that appears between readings** (its database came online) is measured from zero: all its I/O happened in the interval.
-- Files of the hidden, read-only resource database aren't listed.
+- Files of the engine's own hidden databases aren't listed: the read-only resource database, and on SQL Server 2022 and later `model_msdb` and `model_replicatedmaster`. Before 0.69.1 those two were listed as *file 1* and *file 2* with no type or path, and the page said the login couldn't see some files, even for a sysadmin.
 - A login that can't see `sys.master_files` for some databases (it needs `VIEW ANY DEFINITION`, or to be able to see the database) gets them as *file n* with no type or path. They're held to the data threshold, and a line says so.
 
 ### History
 
-The page only measures while it's open. SqlVitals also saves each file's reads, writes and stall with every [detail snapshot](Monitoring-History-Database) (every 5 minutes by default, for connections with *Monitor in background* on), so latency for last night can be read from the history database. See [Monitoring History Database](Monitoring-History-Database) for a query.
+The page only measures while it's open. SqlVitals also saves each file's reads, writes and stall with every [detail snapshot](Monitoring-History-Database) (every 5 minutes by default, for monitored connections), so latency for last night can be read from the history database. See [Monitoring History Database](Monitoring-History-Database) for a query.
 
 ---
 
@@ -113,7 +117,7 @@ The page only measures while it's open. SqlVitals also saves each file's reads, 
 | Message | Why | What to do |
 |---|---|---|
 | *This login can't read file I/O statistics* | The login lacks `VIEW SERVER STATE` (`VIEW SERVER PERFORMANCE STATE` on SQL Server 2022; `VIEW DATABASE STATE` on Azure SQL Database). Reading pauses | Grant it (see [Server Impact and Permissions](Server-Impact-and-Permissions)), then press **↺ Start over** |
-| An error in the sidebar status | The server couldn't be reached for one reading | The readings so far are kept; the next one that works is compared with the last that did |
+| An error in the top bar | The server couldn't be reached for one reading | The readings so far are kept; the next one that works is compared with the last that did |
 
 ---
 

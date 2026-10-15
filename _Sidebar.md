@@ -7,6 +7,7 @@
 - [How-To Recipes](How-To-Recipes)
 
 **Monitoring**
+- [Your Servers (All servers)](Your-Servers)
 - [Live Monitoring](Live-Monitoring)
 - [Deadlocks](Deadlocks)
 - [Agent Jobs](Agent-Jobs)
@@ -17,7 +18,9 @@
 - [Health Dot and Background Monitoring](Health-Dot-and-Background-Monitoring)
 - [Alerts](Alerts)
 - [Notifications and Tray](Notifications-and-Tray)
-- [Wait Statistics](Wait-Statistics)
+- [Chat Notifications](Chat-Notifications)
+- [Collector Service](Collector-Service)
+- [Wait Statistics (Waits)](Wait-Statistics)
 - [History, Time Ranges and Baselines](History-Time-Ranges-and-Baselines)
 
 **Queries**
